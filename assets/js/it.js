@@ -73,6 +73,36 @@ function daysSpan(r) {
 /** "· 3 days" — said only when it is more than the one day it usually is. */
 const daysLabel = r => { const d = daysSpan(r); return d > 1 ? ` · ${d} days` : ''; };
 
+/* ── when, not how long ────────────────────────────────────────────────
+   The date and time of every start, hold, resume and finish, so the record
+   says when the job stopped and started again. */
+const stamp = iso => {
+  const d = new Date(iso);
+  return isNaN(d) ? '—' : d.toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+  });
+};
+function events(r) {
+  const ev = [];
+  if (r.startedAt) ev.push(['Started', r.startedAt, 'var(--c-orange)']);
+  const log = Array.isArray(r.holds) ? r.holds : [];
+  log.forEach(h => {
+    if (h[0]) ev.push(['Paused', h[0], 'var(--c-yellow)']);
+    if (h[1] && !h[2]) ev.push(['Resumed', h[1], 'var(--c-orange)']);
+  });
+  // a hold made before the log existed is known only by 'Paused At'
+  if (r.pausedAt && !log.some(h => !h[1])) ev.push(['Paused', r.pausedAt, 'var(--c-yellow)']);
+  if (r.finishedAt) ev.push(['Finished', r.finishedAt, 'var(--c-aqua)']);
+  return ev;
+}
+function timeline(r) {
+  return events(r).map(([k, t, c]) =>
+    `<span class="whitespace-nowrap"><span style="color:${c}">${k}</span> <b class="font-mono">${esc(stamp(t))}</b></span>`
+  ).join(' <span class="text-muted">→</span> ');
+}
+const timelineRow = r => r.startedAt
+  ? `<div class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px]">${timeline(r)}</div>` : '';
+
 /* ── chrome ────────────────────────────────────────────────────────── */
 function toast(msg, kind = 'ok', ms = 3400) {
   const el = document.createElement('div');
@@ -289,32 +319,21 @@ function render() {
       <div class="ent-sub">
         <span class="ent-req">${esc(r.request)}${r.resolution ? ` <span style="color:var(--c-aqua)">· ${esc(r.resolution)}</span>` : ''}</span>
         ${done
-          ? `<span class="pill st-resolved shrink-0">${TICK} ${esc(r.duration || humanDur(workedMs(r)))}</span>
-             ${daysSpan(r) > 1 ? `<span class="shrink-0 font-mono text-[11px] text-muted">${daysSpan(r)} days</span>` : ''}`
+          ? `<span class="pill st-resolved shrink-0">${TICK} Done</span>`
           : isPaused(r)
-          ? `<span class="shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold" style="color:var(--c-yellow)">${PAUSE} ${esc(humanDur(workedMs(r)))}${esc(daysLabel(r))}</span>
+          ? `<span class="shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold" style="color:var(--c-yellow)">${PAUSE} On hold</span>
              <button class="chip chip-ghost shrink-0 !py-0.5 !px-2 !text-[11px]" data-act="resume" data-id="${esc(r.id)}">Resume ${PLAY}</button>
              <button class="btn-primary shrink-0 !py-1 !px-3 !text-[12px]" data-act="finish" data-id="${esc(r.id)}">Finish ${TICK}</button>`
           : isRunning(r)
-          ? `<span class="tick shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold" style="color:var(--c-orange)" data-started="${esc(r.startedAt)}" data-held="${Number(r.heldMs || 0)}" data-days="${esc(daysLabel(r))}">${CLOCK} ${esc(humanDur(workedMs(r)))}${esc(daysLabel(r))}</span>
+          ? `<span class="shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold" style="color:var(--c-orange)">${CLOCK} Running</span>
              <button class="chip chip-ghost shrink-0 !py-0.5 !px-2 !text-[11px]" data-act="pause" data-id="${esc(r.id)}">Hold ${PAUSE}</button>
              <button class="btn-primary shrink-0 !py-1 !px-3 !text-[12px]" data-act="finish" data-id="${esc(r.id)}">Finish ${TICK}</button>`
           : `<button class="btn-primary shrink-0 !py-1 !px-3 !text-[12px]" data-act="start" data-id="${esc(r.id)}">Start ${PLAY}</button>`}
       </div>
+      ${timelineRow(r)}
     </article>`;
   }).join('');
 }
-
-/* Tick the running jobs once a minute — the number is minute-resolution,
-   so a faster timer would only burn battery. */
-setInterval(() => {
-  $$('.tick').forEach(el => {
-    const t = el.dataset.started; if (!t) return;
-    // only the running jobs carry .tick — a held one is drawn once and left
-    const worked = Math.max(0, Date.now() - Date.parse(t) - Number(el.dataset.held || 0));
-    el.innerHTML = CLOCK + ' ' + humanDur(worked) + (el.dataset.days || '');
-  });
-}, 30000);
 
 /* ── the closing note ──────────────────────────────────────────────────
    A job is worth more in the book than the minutes it took, so finishing
@@ -395,7 +414,7 @@ $('#list').addEventListener('click', async e => {
     b.disabled = true; b.textContent = holding ? 'Holding…' : 'Resuming…';
     try {
       const res = await call({ action: b.dataset.act, id: r.id });
-      Object.assign(r, { status: res.status, pausedAt: res.pausedAt, heldMs: res.heldMs });
+      Object.assign(r, { status: res.status, pausedAt: res.pausedAt, heldMs: res.heldMs, holds: res.holds || r.holds });
       buzz();
       toast(holding ? `${r.ticket} is on hold — the clock is stopped.` : `${r.ticket} is running again.`);
       render(); renderStats();
@@ -417,10 +436,10 @@ $('#list').addEventListener('click', async e => {
       status: 'Resolved', timeReturned: res.timeReturned,
       duration: res.duration, finishedAt: res.finishedAt,
       resolution: res.resolution || note,
-      pausedAt: '', heldMs: res.heldMs
+      pausedAt: '', heldMs: res.heldMs, holds: res.holds || r.holds
     });
     buzz([18, 40, 18]); celebrate();
-    toast(`${r.ticket} done in ${res.duration}`);
+    toast(`${r.ticket} finished ${stamp(res.finishedAt)}`);
     render(); renderStats();
   } catch (err) {
     b.disabled = false; b.innerHTML = 'Finish ' + TICK;

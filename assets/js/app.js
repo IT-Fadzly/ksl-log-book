@@ -156,6 +156,36 @@ function daysSpan(r) {
 /** " · 3 days" — said only when it is more than the one day it usually is. */
 const daysLabel = r => { const d = daysSpan(r); return d > 1 ? ` · ${d} days` : ''; };
 
+/* ── when, not how long ────────────────────────────────────────────────
+   The date and time of every start, hold, resume and finish, so the record
+   says when the job stopped and started again. */
+const stamp = iso => {
+  const d = new Date(iso);
+  return isNaN(d) ? '—' : d.toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+  });
+};
+function events(r) {
+  const ev = [];
+  if (r.startedAt) ev.push(['Started', r.startedAt, 'var(--c-orange)']);
+  const log = Array.isArray(r.holds) ? r.holds : [];
+  log.forEach(h => {
+    if (h[0]) ev.push(['Paused', h[0], 'var(--c-yellow)']);
+    if (h[1] && !h[2]) ev.push(['Resumed', h[1], 'var(--c-orange)']);
+  });
+  // a hold made before the log existed is known only by 'Paused At'
+  if (r.pausedAt && !log.some(h => !h[1])) ev.push(['Paused', r.pausedAt, 'var(--c-yellow)']);
+  if (r.finishedAt) ev.push(['Finished', r.finishedAt, 'var(--c-aqua)']);
+  return ev;
+}
+function timeline(r) {
+  return events(r).map(([k, t, c]) =>
+    `<span class="whitespace-nowrap"><span style="color:${c}">${k}</span> <b class="font-mono">${esc(stamp(t))}</b></span>`
+  ).join(' <span class="text-muted">→</span> ');
+}
+const timelineRow = r => r.startedAt
+  ? `<div class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px]">${timeline(r)}</div>` : '';
+
 function timing(r) {
   if (r.finishedAt || r.duration) {
     const took = r.duration || humanDur(workedMs(r));
@@ -576,8 +606,8 @@ function renderLog() {
       <div class="ent-sub">
         <span class="ent-req">${esc(r.request)}</span>
         <span class="shrink-0 text-[11px]" style="color:${PRI_COLOR[r.priority]}">${esc(r.priority)}</span>
-        ${r.duration ? `<span class="shrink-0 font-mono text-[11px]" style="color:var(--c-aqua)">${esc(r.duration)}${esc(daysLabel(r))}</span>` : ''}
       </div>
+      ${timelineRow(r)}
     </article>`).join('');
 }
 
@@ -607,13 +637,10 @@ async function openDetail(id) {
       <span class="chip">${esc(r.category)}</span>
       <span class="chip" style="border-color:${PRI_COLOR[r.priority]};color:${PRI_COLOR[r.priority]}">${esc(r.priority)}</span>
     </div>
-    ${r.timeOut ? `
-    <div class="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-line bg-panel/60 p-3 text-center">
-      <div><p class="text-[10.5px] uppercase tracking-wider text-muted">Started</p><p class="font-mono text-[15px] font-semibold">${esc(r.timeOut)}</p></div>
-      <div><p class="text-[10.5px] uppercase tracking-wider text-muted">Finished</p><p class="font-mono text-[15px] font-semibold">${esc(r.timeReturned || '—')}</p></div>
-      <div><p class="text-[10.5px] uppercase tracking-wider text-muted">Took</p><p class="font-mono text-[15px] font-semibold">${esc(r.duration || (r.startedAt ? humanDur(workedMs(r)) + '…' : '—'))}</p></div>
-    </div>
-    ${daysSpan(r) > 1 ? `<p class="mb-3 text-center text-[11px] text-muted">Open across <b class="text-ink">${daysSpan(r)} days</b>${Number(r.heldMs) ? ` · <b class="text-ink">${esc(humanDur(Number(r.heldMs)))}</b> of that on hold` : ''}</p>` : ''}` : ''}
+    ${r.startedAt ? `
+    <ol class="mb-3 space-y-1 rounded-xl border border-line bg-panel/60 p-3 text-[13px]">
+      ${events(r).map(([k, t, c]) => `<li class="flex justify-between gap-3"><span style="color:${c}">${k}</span><span class="font-mono font-semibold">${esc(stamp(t))}</span></li>`).join('')}
+    </ol>` : ''}
     <p class="whitespace-pre-wrap rounded-xl border border-line bg-panel/60 p-3 text-[13px] leading-relaxed">${esc(r.request)}</p>
     ${r.resolution ? `
     <div class="mt-3">

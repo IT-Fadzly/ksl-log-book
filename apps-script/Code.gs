@@ -47,7 +47,8 @@ var HEADERS = [
   'Entry ID', 'Ticket', 'Date', 'Time', 'Name', 'Department', 'Category',
   'Priority', 'Request', 'Status', 'Signature', 'Photo', 'Device', 'Created',
   'Synced At', 'Signature Data', 'Photo Data', 'Time Out', 'Time Returned',
-  'Duration', 'Started At', 'Finished At', 'Resolution', 'Paused At', 'Held Ms'
+  'Duration', 'Started At', 'Finished At', 'Resolution', 'Paused At', 'Held Ms',
+  'Hold Log'
 ];
 var COL_SIGNATURE = 11;
 var COL_PHOTO     = 12;
@@ -78,6 +79,17 @@ var COL_RESOLUTION = 23;   /* what IT wrote as the job was closed: what the
    different questions, and a job held over a weekend needs both. */
 var COL_PAUSED = 24;
 var COL_HELD   = 25;
+
+/* Every hold and resume, with its date and time, so the record says when
+   the job stopped and started again rather than only how long it waited.
+   Kept as JSON: [[pausedISO, resumedISO], ...], the second empty while the
+   hold is still open. */
+var COL_HOLDS = 26;
+
+function holds_(v) {
+  try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
 
 /* New columns are appended, never inserted: the row layout is addressed by
    position, so moving a column would misread every existing row. */
@@ -246,13 +258,16 @@ function pause_(id) {
   if (vals[COL_PAUSED - 1]) return { ok: false, error: 'This job is already on hold' };
 
   var now = new Date();
+  var log = holds_(vals[COL_HOLDS - 1]);
+  log.push([now.toISOString(), '']);
   s.getRange(row, COL_PAUSED).setValue(now);
+  s.getRange(row, COL_HOLDS).setValue(JSON.stringify(log));
   s.getRange(row, COL_STATUS).setValue('On Hold');
 
   bump_();
   return {
     ok: true, id: id, row: row, status: 'On Hold',
-    pausedAt: now.toISOString(), heldMs: Number(vals[COL_HELD - 1] || 0)
+    pausedAt: now.toISOString(), heldMs: Number(vals[COL_HELD - 1] || 0), holds: log
   };
 }
 
@@ -270,12 +285,24 @@ function resume_(id) {
   var now = new Date();
   var held = Number(vals[COL_HELD - 1] || 0) + (now.getTime() - new Date(vals[COL_PAUSED - 1]).getTime());
 
+  var log = closeHold_(vals, now);
   s.getRange(row, COL_HELD).setValue(held);
   s.getRange(row, COL_PAUSED).setValue('');
+  s.getRange(row, COL_HOLDS).setValue(JSON.stringify(log));
   s.getRange(row, COL_STATUS).setValue('In Progress');
 
   bump_();
-  return { ok: true, id: id, row: row, status: 'In Progress', pausedAt: '', heldMs: held };
+  return { ok: true, id: id, row: row, status: 'In Progress', pausedAt: '', heldMs: held, holds: log };
+}
+
+/* Stamp the end of the open hold. A row held before the log existed has no
+   entry yet, so one is made from 'Paused At'. */
+function closeHold_(vals, now) {
+  var log = holds_(vals[COL_HOLDS - 1]);
+  var last = log[log.length - 1];
+  if (last && !last[1]) last[1] = now.toISOString();
+  else log.push([new Date(vals[COL_PAUSED - 1]).toISOString(), now.toISOString()]);
+  return log;
 }
 
 /** Stop the clock on a task: finish time, duration, and status Resolved. */
@@ -304,6 +331,11 @@ function finish_(id, note) {
   /* The closing note is optional — a job that is simply done should not be
      held up for want of something to say about it. */
   var resolution = String(note == null ? '' : note).trim().slice(0, 2000);
+  var log = holds_(vals[COL_HOLDS - 1]);
+  if (vals[COL_PAUSED - 1]) {                // finished from hold: it was never resumed
+    log = closeHold_(vals, now);
+    log[log.length - 1][2] = 'finished';
+  }
 
   s.getRange(row, COL_TIME_BACK).setValue(fmtTime_(now));
   s.getRange(row, COL_DURATION).setValue(dur);
@@ -311,13 +343,14 @@ function finish_(id, note) {
   s.getRange(row, COL_STATUS).setValue('Resolved');
   s.getRange(row, COL_PAUSED).setValue('');
   s.getRange(row, COL_HELD).setValue(held);
+  if (log.length) s.getRange(row, COL_HOLDS).setValue(JSON.stringify(log));
   if (resolution) s.getRange(row, COL_RESOLUTION).setValue(resolution);
 
   bump_();
   return {
     ok: true, id: id, row: row, resolution: resolution, days: days,
     timeReturned: fmtTime_(now), duration: dur, finishedAt: now.toISOString(),
-    pausedAt: '', heldMs: held, status: 'Resolved'
+    pausedAt: '', heldMs: held, holds: log, status: 'Resolved'
   };
 }
 
@@ -377,7 +410,7 @@ function list_(lite) {
      nothing. Columns 11 and 12 carry the cheap 'signed' / 'photo' markers,
      which is all the app needs in order to know a picture exists. */
   var head = s.getRange(start, 1, n, 14).getValues();             // Entry ID → Created
-  var tail = s.getRange(start, COL_TIME_OUT, n, 8).getValues();   // Time Out → Held Ms
+  var tail = s.getRange(start, COL_TIME_OUT, n, 9).getValues();   // Time Out → Hold Log
   var pics = lite ? null : s.getRange(start, COL_SIG_DATA, n, 2).getValues();
 
   // One malformed cell must not cost the whole listing, so each row is
@@ -399,7 +432,7 @@ function list_(lite) {
         duration: String(t[2] || ''),
         startedAt: iso_(t[3]), finishedAt: iso_(t[4]),
         resolution: String(t[5] || ''),
-        pausedAt: iso_(t[6]), heldMs: Number(t[7] || 0),
+        pausedAt: iso_(t[6]), heldMs: Number(t[7] || 0), holds: holds_(t[8]),
         device: String(r[12]), created: iso_(r[13])
       });
     } catch (ignore) {}
@@ -721,7 +754,8 @@ function toRow_(entry, existing) {
     entry.finishedAt   || existing[21] || '',
     entry.resolution != null ? entry.resolution : (existing[22] || ''),
     entry.pausedAt != null ? entry.pausedAt : (existing[23] || ''),
-    entry.heldMs    != null ? entry.heldMs    : (existing[24] || 0)
+    entry.heldMs    != null ? entry.heldMs    : (existing[24] || 0),
+    existing[25] || ''                       // the hold log is written only by pause/resume/finish
   ];
 }
 
