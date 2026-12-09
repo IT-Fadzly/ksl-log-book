@@ -147,34 +147,131 @@
 .fl.hidden { display: none; }
 
 /* ── pink mode ────────────────────────────────────────────────────────
-   The light layout in rose: blush background, a deep raspberry app bar and
-   one pink accent. Status colours stay as they are, so Waiting, Running and
-   Done read the same in every theme. */
+   Coral pink into magenta into deep plum, with soft glows behind frosted
+   glass panels. Text is white; the boxes you type in stay light so they
+   read easily; the main button is hot pink. */
 :root.pink {
-  --surface: 253 242 248;      /* #fdf2f8 blush */
-  --panel:   255 255 255;
-  --line:    248 207 226;      /* #f8cfe2 */
-  --ink:      80   7  36;      /* #500724 */
-  --subink:  131  24  67;      /* #831843 */
-  --muted:   176  86 128;
-  --accent:    #db2777;        /* pink-600 */
-  --accent-2:  #9d174d;
+  --surface:  74  20  76;      /* plum: what shows behind sheets and bars */
+  --panel:    92  28  84;      /* #5c1c54 — solid parts, e.g. the timeline box */
+  --line:    240 160 200;      /* soft pink rule */
+  --ink:     255 255 255;
+  --subink:  255 232 242;
+  --muted:   250 200 224;
+  --accent:    #ffd3e5;        /* pink-white for small accents on glass */
+  --accent-2:  #ff4f8b;
   --accent-ink:#ffffff;
-  --tint:      252 231 243;    /* #fce7f3 */
-  --bar:       #9d174d;        /* raspberry app bar */
-  --bar-2:     #be185d;
-  --bar-ink:   #fff1f7;
-  --bar-muted: #f9c4dc;
-  --shadow-sm: 0 1px 2px rgb(157 23 77 / .08);
-  --shadow-md: 0 4px 16px -6px rgb(157 23 77 / .22);
+  --tint:     140  50 120;
+  --hot:       #ff3d7f;        /* the button pink */
+  --bar:       rgb(60 8 50 / .28);
+  --bar-ink:   #ffffff;
+  --bar-muted: #ffd0e4;
+  /* status colours, lightened so they read on pink glass */
+  --c-blue:   #a8d1ff;
+  --c-orange: #ffc08f;
+  --c-aqua:   #8ff0c6;
+  --c-yellow: #ffe38a;
+  --c-red:    #ffb0bb;
+  --shadow-sm: 0 8px 30px -12px rgb(40 0 30 / .45);
+  --shadow-md: 0 12px 40px -12px rgb(40 0 30 / .6);
+  color-scheme: dark;
 }
-:root.pink body > header { border-bottom-color: #f472b6; }
-:root.pink body > header #brand-badge { color: #9d174d; }
-:root.pink .input:focus { box-shadow: 0 0 0 3px rgb(219 39 119 / .18); }
-:root.pink ::selection { background: #fbcfe8; }
 
-/* the theme button shows where a tap goes next */
+/* the backdrop: gradient and glows, fixed behind everything */
+:root.pink .bg-stage {
+  display: block !important;
+  background: linear-gradient(165deg, #ff7a8a 0%, #f0507e 22%, #c2418e 52%, #6a1f5e 78%, #2c0b2f 100%);
+}
+:root.pink .aurora { display: block; filter: blur(80px); opacity: .55; animation: none; }
+:root.pink .aurora-1 { background: #ff5f6d; top: -10rem; left: -6rem; right: auto; }
+:root.pink .aurora-2 { background: #ff9ac1; bottom: 10%; left: 30%; }
+:root.pink .aurora-3 { background: #8a2a7d; top: 35%; right: -8rem; }
+:root.pink #gate { background: linear-gradient(165deg, #ff7a8a 0%, #f0507e 22%, #c2418e 52%, #6a1f5e 78%, #2c0b2f 100%) !important; }
+
+/* frosted glass */
+:root.pink .glass, :root.pink .entry, :root.pink .pager {
+  background: rgb(255 255 255 / .13);
+  border-color: rgb(255 255 255 / .35);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-sm);
+}
+:root.pink .entry:hover { border-color: rgb(255 255 255 / .7); }
+:root.pink #modal-card, :root.pink .toast {
+  background: rgb(84 22 76 / .96);
+  border-color: rgb(255 255 255 / .3);
+}
+
+/* app bar and phone tab bar: glass on the gradient */
+:root.pink body > header {
+  background: rgb(60 8 50 / .28);
+  border-bottom: 1px solid rgb(255 255 255 / .3);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+:root.pink body > header #brand-badge { color: var(--hot); }
+:root.pink body > header .tab-btn.is-on .tab-badge { background: var(--hot); }
+:root.pink body > nav { background: rgb(60 8 50 / .55); border-color: rgb(255 255 255 / .25); }
+:root.pink .bnav.is-on { color: #fff; }
+:root.pink .bnav.is-on::after { background: var(--hot); }
+
+/* type-in boxes stay light, like the pictures */
+:root.pink .input {
+  background: rgb(255 255 255 / .94); border-color: transparent;
+  color: #3d0b33;
+}
+:root.pink .input:focus { background: #fff; border-color: var(--hot); box-shadow: 0 0 0 3px rgb(255 61 127 / .35); }
+:root.pink .fl-label, :root.pink .fl .input:focus ~ .fl-label { color: #9b4f84; }
+:root.pink select.input, :root.pink option { color: #3d0b33; }
+:root.pink input[type="date"]::-webkit-calendar-picker-indicator,
+:root.pink input[type="time"]::-webkit-calendar-picker-indicator { filter: none; }
+:root.pink .input::placeholder { color: #b07a9f; }
+:root.pink .input.pl-9 ~ svg, :root.pink .relative > svg.text-muted { color: #9b4f84; }
+
+/* small controls: glass with white text */
+:root.pink .chip, :root.pink .btn-ghost, :root.pink .mini-select, :root.pink .icon-btn {
+  background-color: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .4); color: #fff;
+}
+:root.pink .mini-select option { background: #fff; }
+:root.pink .chip:hover, :root.pink .btn-ghost:hover { background-color: rgb(255 255 255 / .22); color: #fff; border-color: #fff; }
+:root.pink .segmented { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .35); }
+:root.pink .segmented button { color: #ffe4ef; }
+:root.pink .segmented button.is-on { background: rgb(255 255 255 / .95); color: #3d0b33; }
+:root.pink .segmented button[data-pri="High"].is-on     { color: #d9480f; }
+:root.pink .segmented button[data-pri="Critical"].is-on { color: #c2255c; }
+:root.pink .segmented button[data-pri="Low"].is-on      { color: #0c8a5a; }
+
+/* hot pink for what you press */
+:root.pink .btn-primary, :root.pink .chip.is-on, :root.pink .bg-neon {
+  background: var(--hot); border-color: var(--hot); color: #fff;
+  box-shadow: 0 8px 20px -8px rgb(255 61 127 / .8);
+}
+:root.pink .btn-primary { letter-spacing: .08em; text-transform: uppercase; }
+:root.pink .btn-primary:hover { filter: brightness(1.08); }
+:root.pink .stat { border-left-color: #fff; }
+:root.pink .field-title { color: #fff; }
+:root.pink .field-title::before { background: var(--hot); }
+:root.pink .progress-ring { background: conic-gradient(var(--hot) calc(var(--p) * 1%), rgb(255 255 255 / .2) 0); }
+:root.pink .progress-ring::before { background: rgb(120 30 100); }
+:root.pink .sig-wrap { border-color: rgb(255 255 255 / .6); }
+:root.pink .text-neon { color: #ffd3e5; }
+:root.pink .wk-bar, :root.pink .bar-fill { background: #fff; }
+:root.pink .bar-track { background: rgb(255 255 255 / .18); }
+:root.pink ::selection { background: var(--hot); color: #fff; }
+
+/* the light/dark button shows where a tap goes: moon to go dark, sun to go light */
 .theme-ico { display: none; }
-:root:not(.dark):not(.pink) .ico-to-dark,
-:root.dark .ico-to-pink,
-:root.pink .ico-to-light { display: block; }
+:root:not(.dark) .ico-to-dark, :root.dark .ico-to-light { display: block; }
+
+/* ── the pink button: its own button, filled pink so it is easy to spot ── */
+.pink-btn {
+  display: inline-flex; align-items: center; gap: .35rem;
+  height: 2.4rem; padding: 0 .8rem; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; letter-spacing: .02em;
+  color: #fff; background: linear-gradient(135deg, #ff7a8a, #ff3d7f 55%, #c2418e);
+  box-shadow: 0 4px 14px -4px rgb(255 61 127 / .75);
+  transition: transform .15s, filter .15s;
+}
+.pink-btn:hover { filter: brightness(1.08); }
+.pink-btn:active { transform: scale(.95); }
+.pink-btn svg { width: 16px; height: 16px; }
+:root.pink .pink-btn { background: #fff; color: #ff3d7f; box-shadow: 0 0 0 2px rgb(255 255 255 / .5); }
+@media (max-width: 400px) { .pink-btn .pink-label { display: none; } .pink-btn { padding: 0 .65rem; } }
+:root.pink .input, :root.pink .mini-select option { color-scheme: light; }

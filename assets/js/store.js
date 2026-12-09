@@ -47,8 +47,20 @@ function setTheme(t) {
   try { localStorage.setItem('ksl-theme', t); } catch (ignore) {}
   return t;
 }
-/** Next theme in the cycle: light → dark → pink → light. */
-const nextTheme = () => setTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]);
+/* Pink is its own switch: on, it remembers whether the page was light or
+   dark, and off, it goes back to that. The light/dark button leaves pink. */
+function baseTheme() {
+  let b = '';
+  try { b = localStorage.getItem('ksl-theme-base') || ''; } catch (ignore) {}
+  return b === 'dark' ? 'dark' : 'light';
+}
+function togglePink() {
+  const t = getTheme();
+  if (t === 'pink') return setTheme(baseTheme());
+  try { localStorage.setItem('ksl-theme-base', t); } catch (ignore) {}
+  return setTheme('pink');
+}
+const toggleDark = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
 (() => { const t = getTheme(); const el = document.documentElement;
   el.classList.toggle('dark', t === 'dark'); el.classList.toggle('pink', t === 'pink');
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_BAR[t]; })();
@@ -466,7 +478,7 @@ function why(err) {
 
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
-  getTheme, setTheme, nextTheme,
+  getTheme, setTheme, togglePink, toggleDark,
   DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
   watchJobs, watchJob, getMedia, needsMedia, shrinkPhoto, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,

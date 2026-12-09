@@ -86,8 +86,11 @@ function celebrate() {
   })();
 }
 
-/* ── theme (light → dark → pink, remembered) / language (session only) ── */
-$('#btn-theme').addEventListener('click', () => { KSL.nextTheme(); buzz(); });
+/* ── theme (light or dark, plus pink; remembered) / language (session only) ── */
+const paintPinkBtn = () => $('#btn-pink').setAttribute('aria-pressed', String(KSL.getTheme() === 'pink'));
+$('#btn-theme').addEventListener('click', () => { KSL.toggleDark(); paintPinkBtn(); buzz(); });
+$('#btn-pink').addEventListener('click', () => { KSL.togglePink(); paintPinkBtn(); buzz(); });
+paintPinkBtn();
 $('#btn-lang').addEventListener('click', () => {
   lang = lang === 'en' ? 'ms' : 'en'; buzz();
   // the page count is built in code, so it needs a repaint to follow the language
