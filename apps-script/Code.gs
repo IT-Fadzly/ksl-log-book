@@ -713,7 +713,7 @@ function push_(note) {
 function notifyNew_(e) {
   try {
     var req = String(e.request || '');
-    push_({
+    return push_({
       title: (e.priority === 'Critical' ? '🚨 ' : '') + 'New request · ' + (e.ticket || ''),
       body: (e.name || '?') + ' · ' + (e.department || '?') + ' · ' + (e.priority || '') + '\n' +
             (req.length > 200 ? req.slice(0, 200) + '…' : req),
@@ -721,7 +721,9 @@ function notifyNew_(e) {
       tag: 'req-' + (e.id || ''),
       data: { id: String(e.id || ''), ticket: String(e.ticket || '') }
     });
-  } catch (ignore) {}                       // a missed push must never cost the entry
+  } catch (err) {                           // a missed push must never cost the entry
+    return { ok: false, error: String(err && err.message || err) };
+  }
 }
 
 /* ── Firestore ─────────────────────────────────────────────────────────
@@ -864,12 +866,17 @@ function notifyJob_(id) {
   var cache = CacheService.getScriptCache();
   if (cache.get('rang' + id)) return { ok: true, already: true };
   var j = fsGet_('jobs/' + id);
-  if (!j) return { ok: false, error: 'Not found' };
-  var age = Date.now() - new Date(j.createdAt).getTime();
-  if (!(age >= 0 && age < 15 * 60000)) return { ok: true, skipped: 'not new' };
+  if (!j) { console.log('notifyJob %s: job not found', id); return { ok: false, error: 'Not found' }; }
+  var age = Date.now() - Date.parse(String(j.createdAt).replace(/(\.\d{3})\d+/, '$1'));
+  if (!(age > -120000 && age < 15 * 60000)) {
+    console.log('notifyJob %s: not new (age %s ms, createdAt %s)', id, age, j.createdAt);
+    return { ok: true, skipped: 'not new' };
+  }
   cache.put('rang' + id, '1', 21600);
-  notifyNew_({ id: id, ticket: j.ticket, name: j.name, department: j.department, priority: j.priority, request: j.request });
-  return { ok: true };
+  var res = notifyNew_({ id: id, ticket: j.ticket, name: j.name, department: j.department, priority: j.priority, request: j.request });
+  // shows under Executions in the Apps Script editor
+  console.log('notifyJob %s (%s): %s', id, j.ticket, JSON.stringify(res));
+  return res;
 }
 
 /* ── the move from the sheet ───────────────────────────────────────────
