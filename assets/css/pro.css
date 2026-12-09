@@ -275,3 +275,29 @@
 :root.pink .pink-btn { background: #fff; color: #ff3d7f; box-shadow: 0 0 0 2px rgb(255 255 255 / .5); }
 @media (max-width: 400px) { .pink-btn .pink-label { display: none; } .pink-btn { padding: 0 .65rem; } }
 :root.pink .input, :root.pink .mini-select option { color-scheme: light; }
+
+/* ── pink mode: neon letters ──────────────────────────────────────────
+   Pale pink letters with a pink glow, like a neon sign: strong on headings,
+   numbers and the title, soft on ordinary text so it stays easy to read.
+   Type-in boxes, buttons and the signature pad keep plain text. */
+:root.pink {
+  --neon:      #ffd9f7;
+  --neon-glow: 0 0 2px #fff, 0 0 6px #ff6ad5, 0 0 14px #ff3fc4, 0 0 26px #e620a8;
+  --neon-soft: 0 0 4px rgb(255 106 213 / .55);
+  --ink:     255 217 247;      /* #ffd9f7 */
+  --subink:  255 205 240;
+  --muted:   245 180 226;
+}
+:root.pink body { color: var(--neon); text-shadow: var(--neon-soft); }
+:root.pink h1, :root.pink h2, :root.pink h3,
+:root.pink .field-title, :root.pink .chart-title, :root.pink .stat-num,
+:root.pink .wk-val, :root.pink #brand-name, :root.pink .text-neon,
+:root.pink .bnav.is-on, :root.pink body > header .tab-btn.is-on {
+  color: var(--neon); text-shadow: var(--neon-glow);
+}
+:root.pink #brand-name .gradient-text { color: #ffb8ea; }
+/* plain where glow would blur: what you type, buttons, pictures, the toast */
+:root.pink .input, :root.pink .input *, :root.pink .fl-label, :root.pink .sig-wrap,
+:root.pink .btn-primary, :root.pink .chip.is-on, :root.pink .segmented button.is-on,
+:root.pink .pink-btn, :root.pink #brand-badge, :root.pink option { text-shadow: none; }
+:root.pink .btn-primary { text-shadow: 0 0 6px rgb(255 255 255 / .6); }
