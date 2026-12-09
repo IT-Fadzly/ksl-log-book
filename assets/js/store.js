@@ -26,55 +26,59 @@
 const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbxPV4MGVgnW8637PxZqOxkA14TJKuD3UFisIgZqHxqwZAdLOojmzTNtIVF7cBPaW3VRsA/exec';
 
 if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
-/* ── theme: light, dark or pink, remembered on this phone ─────────────
+/* ── theme: light, dark, pink or yellow, remembered on this phone ─────
    Every page reads the same choice. With none saved, the phone's own
    dark-mode setting decides between light and dark. */
-const THEMES = ['light', 'dark', 'pink'];
-const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000' };
+const THEMES = ['light', 'dark', 'pink', 'yellow'];
+const COLOURS = ['pink', 'yellow'];          // the colour modes, each with its own button
+const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', yellow: '#000000' };
 function getTheme() {
   let t = '';
   try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}
   if (THEMES.includes(t)) return t;
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
-function setTheme(t) {
-  if (!THEMES.includes(t)) t = 'light';
+function paintTheme(t) {
   const el = document.documentElement;
-  el.classList.toggle('dark', t === 'dark');
-  el.classList.toggle('pink', t === 'pink');
+  THEMES.forEach(x => { if (x !== 'light') el.classList.toggle(x, t === x); });
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = THEME_BAR[t];
+}
+function setTheme(t) {
+  if (!THEMES.includes(t)) t = 'light';
+  paintTheme(t);
   try { localStorage.setItem('ksl-theme', t); } catch (ignore) {}
   return t;
 }
-/* Pink is its own switch: on, it remembers whether the page was light or
-   dark, and off, it goes back to that. The light/dark button leaves pink. */
+/* A colour mode is its own switch: on, it remembers whether the page was
+   light or dark, and off, it goes back to that. Light/dark leaves it. */
 function baseTheme() {
   let b = '';
   try { b = localStorage.getItem('ksl-theme-base') || ''; } catch (ignore) {}
   return b === 'dark' ? 'dark' : 'light';
 }
-function togglePink() {
+function toggleColour(c) {
   const t = getTheme();
-  if (t === 'pink') return setTheme(baseTheme());
-  try { localStorage.setItem('ksl-theme-base', t); } catch (ignore) {}
-  return setTheme('pink');
+  if (t === c) return setTheme(baseTheme());
+  if (!COLOURS.includes(t)) { try { localStorage.setItem('ksl-theme-base', t); } catch (ignore) {} }
+  return setTheme(c);
 }
+const togglePink = () => toggleColour('pink');
 const toggleDark = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
 
-/* The Pink and light/dark buttons, on whichever page has them. */
+/* The colour buttons (data-colour="pink" / "yellow") and light/dark, on
+   whichever page has them. */
 function bindThemeButtons() {
-  const pink = document.getElementById('btn-pink'), dark = document.getElementById('btn-theme');
-  const paint = () => { if (pink) pink.setAttribute('aria-pressed', String(getTheme() === 'pink')); };
-  if (pink) pink.addEventListener('click', () => { togglePink(); paint(); });
+  const colourBtns = [...document.querySelectorAll('[data-colour]')];
+  const dark = document.getElementById('btn-theme');
+  const paint = () => colourBtns.forEach(b => b.setAttribute('aria-pressed', String(getTheme() === b.dataset.colour)));
+  colourBtns.forEach(b => b.addEventListener('click', () => { toggleColour(b.dataset.colour); paint(); }));
   if (dark) dark.addEventListener('click', () => { toggleDark(); paint(); });
   paint();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindThemeButtons);
 else bindThemeButtons();
-(() => { const t = getTheme(); const el = document.documentElement;
-  el.classList.toggle('dark', t === 'dark'); el.classList.toggle('pink', t === 'pink');
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_BAR[t]; })();
+paintTheme(getTheme());
 
 const db = firebase.firestore();
 const FV = firebase.firestore.FieldValue;
@@ -489,7 +493,7 @@ function why(err) {
 
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
-  getTheme, setTheme, togglePink, toggleDark,
+  getTheme, setTheme, togglePink, toggleColour, toggleDark,
   DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
   watchJobs, watchJob, getMedia, needsMedia, shrinkPhoto, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,

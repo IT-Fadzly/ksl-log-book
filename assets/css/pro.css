@@ -300,6 +300,109 @@
   :root .hdr-wrap > #brand ~ * { flex: 0 0 auto; }
   :root .hdr-wrap { justify-content: flex-end; }
   :root .hdr-wrap { column-gap: .4rem; }
-  :root .hdr-wrap .chip { padding: .4rem .6rem; font-size: 12.5px; }
-  :root .hdr-wrap .icon-btn, :root .hdr-wrap .pink-btn { height: 2.2rem; width: 2.2rem; padding: 0; justify-content: center; }
+  :root .hdr-wrap { column-gap: .3rem; }
+  :root .hdr-wrap .chip { padding: .35rem .5rem; font-size: 12px; }
+  :root .hdr-wrap .icon-btn, :root .hdr-wrap .pink-btn { height: 2.1rem; width: 2.1rem; padding: 0; justify-content: center; }
+  :root .hdr-wrap .pink-btn-compact .pink-label { display: none; }
+  :root .hdr-wrap .pink-btn:not(.pink-btn-compact) { width: auto; padding: 0 .7rem; }
 }
+
+/* ── yellow mode: racing yellow ───────────────────────────────────────
+   Fluorescent yellow with black and a cyan-blue edge, like a race number:
+   a black app bar, light panels with a black border, a cyan inner line and
+   a hard black shadow, bold italic headings. */
+:root.yellow {
+  color-scheme: light;
+  --surface: 230 240  20;      /* #e6f014 fluorescent yellow */
+  --panel:   255 255 235;      /* #ffffeb */
+  --line:     17  17  17;
+  --ink:      17  17  17;
+  --subink:   40  40  40;
+  --muted:    85  85  70;
+  --accent:    #111111;
+  --accent-2:  #1fb3e8;
+  --accent-ink:#e6f014;
+  --tint:     240 248 140;
+  --cyan:      #1fb3e8;        /* the blue edge */
+  --bar:       #111;
+  --bar-ink:   #e6f014;
+  --bar-muted: #c8d24a;
+  /* status colours that read on yellow */
+  --c-blue:   #0369a1;
+  --c-orange: #c2410c;
+  --c-aqua:   #047857;
+  --c-yellow: #a16207;
+  --c-red:    #b91c1c;
+  --race:      0 0 0 2px #111, inset 0 0 0 2px #1fb3e8, 5px 5px 0 #111;
+  --shadow-sm: none;
+  --shadow-md: 6px 6px 0 #111;
+}
+:root.yellow body { background: rgb(var(--surface)); }
+:root.yellow .bg-stage { display: block !important; background:
+  repeating-linear-gradient(-58deg, transparent 0 46px, rgb(255 255 255 / .18) 46px 50px), #e6f014; }
+:root.yellow .aurora { display: none; }
+:root.yellow #gate { background: #e6f014 !important; }
+
+/* panels: light, black edge, cyan inner line, hard shadow */
+:root.yellow .glass, :root.yellow .pager {
+  background: rgb(var(--panel)); border-color: transparent; box-shadow: var(--race);
+}
+:root.yellow .entry { background: rgb(var(--panel)); border-color: #111; }
+:root.yellow .entry:hover { box-shadow: 0 0 0 1px #1fb3e8, 4px 4px 0 #111; border-color: #111; }
+:root.yellow .stat { border-left-color: #1fb3e8; }
+:root.yellow #modal-card, :root.yellow .toast { background: #ffffeb; border: 2px solid #111; box-shadow: inset 0 0 0 2px #1fb3e8, 6px 6px 0 #111; }
+
+/* app bar: black, yellow letters, cyan line */
+:root.yellow body > header { background: #111; border-bottom: 4px solid #1fb3e8; box-shadow: 0 4px 0 #111; }
+:root.yellow body > header #brand-name { color: #e6f014; font-style: italic; font-weight: 800; }
+:root.yellow body > header #brand-name .gradient-text { color: #1fb3e8; }
+:root.yellow body > header #brand-badge { background: #e6f014; color: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
+:root.yellow body > header .icon-btn, :root.yellow body > header .chip { background-color: transparent; border: 1px solid rgb(230 240 20 / .55); color: #e6f014; }
+:root.yellow body > header .icon-btn:hover, :root.yellow body > header .chip:hover { background: rgb(230 240 20 / .12); border-color: #e6f014; color: #fff; }
+:root.yellow body > header .tab-btn { color: #c8d24a; }
+:root.yellow body > header .tab-btn.is-on { color: #e6f014; border-bottom-color: #1fb3e8; }
+:root.yellow body > header .tab-btn.is-on .tab-badge { background: #1fb3e8; color: #111; }
+:root.yellow body > nav { background: #111; border-top: 3px solid #1fb3e8; }
+:root.yellow .bnav { color: #c8d24a; }
+:root.yellow .bnav.is-on { color: #e6f014; }
+:root.yellow .bnav.is-on::after { background: #1fb3e8; }
+
+/* bold italic headings, like a race number */
+:root.yellow h2, :root.yellow h3, :root.yellow .field-title, :root.yellow .chart-title, :root.yellow .stat-num {
+  font-style: italic; font-weight: 800; letter-spacing: -.01em;
+}
+:root.yellow .field-title::before { background: #1fb3e8; width: 5px; transform: skewX(-18deg); }
+:root.yellow .text-neon { color: #0b7fae; }
+
+/* type-in boxes and controls */
+:root.yellow .input { background: #fff; border: 2px solid #111; }
+:root.yellow .input:focus { border-color: #111; box-shadow: 0 0 0 3px #1fb3e8; }
+:root.yellow .fl .input:focus ~ .fl-label { color: #0b7fae; }
+:root.yellow .chip, :root.yellow .btn-ghost, :root.yellow .mini-select { background-color: #fff; border: 2px solid #111; color: #111; }
+:root.yellow .chip:hover, :root.yellow .btn-ghost:hover { background-color: #f4f9a8; border-color: #111; color: #111; }
+:root.yellow .segmented { background: #fff; border: 2px solid #111; }
+:root.yellow .segmented button.is-on { background: #111; color: #e6f014; box-shadow: none; }
+:root.yellow .segmented button[data-pri="High"].is-on     { color: #ffb37a; }
+:root.yellow .segmented button[data-pri="Critical"].is-on { color: #ff8a8a; }
+:root.yellow .segmented button[data-pri="Low"].is-on      { color: #7ff0c0; }
+
+/* black buttons with yellow letters and a cyan edge */
+:root.yellow .btn-primary, :root.yellow .chip.is-on, :root.yellow .bg-neon {
+  background: #111; border-color: #111; color: #e6f014;
+  box-shadow: inset 0 0 0 2px #1fb3e8, 4px 4px 0 rgb(0 0 0 / .35);
+}
+:root.yellow .btn-primary { font-style: italic; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+:root.yellow .btn-primary:hover { filter: none; background: #222; }
+:root.yellow .progress-ring { background: conic-gradient(#1fb3e8 calc(var(--p) * 1%), #111 0); }
+:root.yellow .progress-ring::before { background: #ffffeb; }
+:root.yellow .sig-wrap { border: 2px solid #111; }
+:root.yellow .wk-bar, :root.yellow .bar-fill { background: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
+:root.yellow .bar-track { background: #eef59a; }
+:root.yellow .tab-badge { background: #111; color: #e6f014; }
+:root.yellow ::selection { background: #1fb3e8; color: #111; }
+:root.yellow .pill { background: color-mix(in srgb, currentColor 14%, #fff); }
+
+/* the yellow button: filled yellow with a cyan and black edge */
+.yellow-btn { color: #111; background: #e6f014; box-shadow: inset 0 0 0 2px #1fb3e8, 0 0 0 1.5px #111; }
+:root.yellow .yellow-btn { background: #111; color: #e6f014; box-shadow: inset 0 0 0 2px #1fb3e8, 0 0 0 1.5px #e6f014; }
+:root.pink .yellow-btn { background: #e6f014; color: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
