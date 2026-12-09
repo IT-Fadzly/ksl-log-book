@@ -494,7 +494,6 @@ const alerts = KSL.mountPush(toast);
 $('#btn-signout').addEventListener('click', () => { if (confirm('Sign out of the IT Desk on this phone?')) KSL.signOut(); });
 
 /* ── boot ──────────────────────────────────────────────────────────── */
-if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
 setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString(); }, 1000);
 KSL.gate('it', (user, role) => {
   $('#who').textContent = user.email;

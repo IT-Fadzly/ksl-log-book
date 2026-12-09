@@ -145,3 +145,36 @@
 :root .input.pl-9 { padding-left: 2.25rem; }
 /* a hidden field stays hidden, whichever stylesheet loads last */
 .fl.hidden { display: none; }
+
+/* ── pink mode ────────────────────────────────────────────────────────
+   The light layout in rose: blush background, a deep raspberry app bar and
+   one pink accent. Status colours stay as they are, so Waiting, Running and
+   Done read the same in every theme. */
+:root.pink {
+  --surface: 253 242 248;      /* #fdf2f8 blush */
+  --panel:   255 255 255;
+  --line:    248 207 226;      /* #f8cfe2 */
+  --ink:      80   7  36;      /* #500724 */
+  --subink:  131  24  67;      /* #831843 */
+  --muted:   176  86 128;
+  --accent:    #db2777;        /* pink-600 */
+  --accent-2:  #9d174d;
+  --accent-ink:#ffffff;
+  --tint:      252 231 243;    /* #fce7f3 */
+  --bar:       #9d174d;        /* raspberry app bar */
+  --bar-2:     #be185d;
+  --bar-ink:   #fff1f7;
+  --bar-muted: #f9c4dc;
+  --shadow-sm: 0 1px 2px rgb(157 23 77 / .08);
+  --shadow-md: 0 4px 16px -6px rgb(157 23 77 / .22);
+}
+:root.pink body > header { border-bottom-color: #f472b6; }
+:root.pink body > header #brand-badge { color: #9d174d; }
+:root.pink .input:focus { box-shadow: 0 0 0 3px rgb(219 39 119 / .18); }
+:root.pink ::selection { background: #fbcfe8; }
+
+/* the theme button shows where a tap goes next */
+.theme-ico { display: none; }
+:root:not(.dark):not(.pink) .ico-to-dark,
+:root.dark .ico-to-pink,
+:root.pink .ico-to-light { display: block; }

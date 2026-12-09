@@ -15,7 +15,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 let rows = [];
 let lang = 'en';
-let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
 /* ── i18n ──────────────────────────────────────────────────────────── */
 const I18N = {
@@ -87,13 +86,8 @@ function celebrate() {
   })();
 }
 
-/* ── theme / language (session only) ───────────────────────────────── */
-function applyTheme() {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
-  const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#010409' : '#0b2545';
-}
-$('#btn-theme').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); buzz(); });
+/* ── theme (light → dark → pink, remembered) / language (session only) ── */
+$('#btn-theme').addEventListener('click', () => { KSL.nextTheme(); buzz(); });
 $('#btn-lang').addEventListener('click', () => {
   lang = lang === 'en' ? 'ms' : 'en'; buzz();
   // the page count is built in code, so it needs a repaint to follow the language
@@ -696,7 +690,6 @@ if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).c
 
 /* ── boot ──────────────────────────────────────────────────────────── */
 setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString(); }, 1000);
-applyTheme();
 applyLang();
 fitPad();
 stampNow();

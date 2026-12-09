@@ -26,6 +26,33 @@
 const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbxPV4MGVgnW8637PxZqOxkA14TJKuD3UFisIgZqHxqwZAdLOojmzTNtIVF7cBPaW3VRsA/exec';
 
 if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
+/* ── theme: light, dark or pink, remembered on this phone ─────────────
+   Every page reads the same choice. With none saved, the phone's own
+   dark-mode setting decides between light and dark. */
+const THEMES = ['light', 'dark', 'pink'];
+const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#9d174d' };
+function getTheme() {
+  let t = '';
+  try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}
+  if (THEMES.includes(t)) return t;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function setTheme(t) {
+  if (!THEMES.includes(t)) t = 'light';
+  const el = document.documentElement;
+  el.classList.toggle('dark', t === 'dark');
+  el.classList.toggle('pink', t === 'pink');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = THEME_BAR[t];
+  try { localStorage.setItem('ksl-theme', t); } catch (ignore) {}
+  return t;
+}
+/** Next theme in the cycle: light → dark → pink → light. */
+const nextTheme = () => setTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]);
+(() => { const t = getTheme(); const el = document.documentElement;
+  el.classList.toggle('dark', t === 'dark'); el.classList.toggle('pink', t === 'pink');
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_BAR[t]; })();
+
 const db = firebase.firestore();
 const FV = firebase.firestore.FieldValue;
 const auth = firebase.auth ? firebase.auth() : null;
@@ -439,6 +466,7 @@ function why(err) {
 
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
+  getTheme, setTheme, nextTheme,
   DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
   watchJobs, watchJob, getMedia, needsMedia, shrinkPhoto, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,
