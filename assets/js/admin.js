@@ -11,18 +11,7 @@ const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const DEPARTMENTS = ['IT', 'Finance', 'F&B', 'Sales', 'Kitchen', 'Marketing', 'Reservation',
-                     'Front Office', 'Housekeeping', 'Security', 'Onsen Spa', 'HR', 'Maintenance', 'Receiving'];
-/* Reports group departments: a short or differently-typed name counts with
-   its department, and every vendor ("Vendor · <company>") counts as Vendor.
-   The jobs themselves keep exactly what was typed. */
-const DEPT_ALIAS  = { hsk: 'Housekeeping', 'house keeping': 'Housekeeping' };
-function deptGroup(d) {
-  const t = String(d || '').trim();
-  if (/^vendor\b/i.test(t)) return 'Vendor';
-  const k = t.toLowerCase();
-  return DEPT_ALIAS[k] || DEPARTMENTS.find(x => x.toLowerCase() === k) || t;
-}
+const { DEPARTMENTS, deptGroup } = KSL;
 const CATEGORIES  = ['Hardware', 'Software', 'System', 'Network', 'Access', 'Maintenance', 'Other'];
 const PRIORITIES  = ['Low', 'Medium', 'High', 'Critical'];
 const STATUSES    = ['Open', 'In Progress', 'On Hold', 'Resolved'];
@@ -137,6 +126,28 @@ $('#f-period').addEventListener('change', () => { page = 1; load(); });
 /* ── export ────────────────────────────────────────────────────────────
    What the filters show, as a CSV that opens in Excel. The pictures stay
    in the database; the timeline is written out in words. */
+/* One-time clean-up: give old jobs the department name they are grouped
+   under (Hsk → Housekeeping). Looks at every job, whatever the period. */
+$('#btn-tidy').addEventListener('click', async () => {
+  const btn = $('#btn-tidy');
+  btn.disabled = true;
+  try {
+    const all = await KSL.allJobs();
+    const changes = all.filter(r => r.department && !/^vendor\b/i.test(r.department.trim()))
+      .map(r => ({ id: r.id, from: r.department, to: deptGroup(r.department) }))
+      .filter(c => c.to && c.to !== c.from);
+    if (!changes.length) { toast('All department names are already tidy'); return; }
+    const sum = {};
+    changes.forEach(c => { const k = `“${c.from}” → ${c.to}`; sum[k] = (sum[k] || 0) + 1; });
+    const lines = Object.entries(sum).map(([k, n]) => `${k}  (${n} job${n > 1 ? 's' : ''})`).join('\n');
+    if (!confirm(`Rename the department in ${changes.length} job(s)?\n\n${lines}`)) return;
+    await KSL.renameDepartments(changes);
+    toast(`Renamed ${changes.length} job(s)`);
+  } catch (e) {
+    toast('Could not tidy: ' + KSL.why(e), 'err', 6000);
+  } finally { btn.disabled = false; }
+});
+
 $('#btn-export').addEventListener('click', () => {
   const list = visible();
   if (!list.length) return toast('Nothing to export.', 'err');

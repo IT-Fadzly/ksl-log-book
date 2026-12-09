@@ -101,6 +101,36 @@ function watchJobs(days, onRows, onError) {
   return () => { stopA(); stopB(); };
 }
 
+/* ── departments ───────────────────────────────────────────────────────
+   Reports group departments: a short or differently-typed name counts with
+   its department, and every vendor ("Vendor · <company>") counts as Vendor. */
+const DEPARTMENTS = ['IT', 'Finance', 'F&B', 'Sales', 'Kitchen', 'Marketing', 'Reservation',
+                     'Front Office', 'Housekeeping', 'Security', 'Onsen Spa', 'HR', 'Maintenance', 'Receiving'];
+const DEPT_ALIAS  = { hsk: 'Housekeeping', 'house keeping': 'Housekeeping' };
+function deptGroup(d) {
+  const t = String(d || '').trim();
+  if (/^vendor\b/i.test(t)) return 'Vendor';
+  const k = t.toLowerCase();
+  return DEPT_ALIAS[k] || DEPARTMENTS.find(x => x.toLowerCase() === k) || t;
+}
+
+/* ── every job once, however old (admins) ─────────────────────────────── */
+async function allJobs() {
+  const snap = await db.collection('jobs').get();
+  return snap.docs.map(rowOf);
+}
+
+/* Give each job the department name it is grouped under (Hsk → Housekeeping).
+   Vendors keep their company name. `changes` is [{id, to}]. */
+async function renameDepartments(changes) {
+  for (let i = 0; i < changes.length; i += 400) {
+    const batch = db.batch();
+    changes.slice(i, i + 400).forEach(c => batch.update(db.collection('jobs').doc(c.id), { department: c.to }));
+    await batch.commit();
+  }
+  return changes.length;
+}
+
 /* ── reading one job by id (anyone, while it is recent) ────────────────── */
 function watchJob(id, onRow, onError) {
   return db.collection('jobs').doc(id).onSnapshot(
@@ -354,6 +384,7 @@ function why(err) {
 
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
+  DEPARTMENTS, deptGroup, allJobs, renameDepartments,
   watchJobs, watchJob, getMedia, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,
   getSettings, saveSettings, getStaff, saveStaff,

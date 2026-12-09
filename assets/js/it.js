@@ -139,7 +139,7 @@ function load(loud) {
   stopWatch = KSL.watchJobs(DAYS, list => {
     rows = list;
     const keep = $('#f-dept').value;
-    const depts = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
+    const depts = [...new Set(rows.map(r => KSL.deptGroup(r.department)).filter(Boolean))].sort();
     $('#f-dept').innerHTML = '<option value="">All departments</option>' +
       depts.map(d => `<option${d === keep ? ' selected' : ''}>${esc(d)}</option>`).join('');
     $('#state').textContent = `Open jobs + last ${DAYS} days · ${rows.length}`;
@@ -271,7 +271,7 @@ function visible() {
     .filter(r => tab === 'all' || (tab === 'wait' ? isWaiting(r)
       : tab === 'run' ? isRunning(r)
       : tab === 'hold' ? isPaused(r) : isDone(r)))
-    .filter(r => !dp || r.department === dp)
+    .filter(r => !dp || KSL.deptGroup(r.department) === dp)
     .filter(r => !q || [r.ticket, r.name, r.department, r.request, r.category].join(' ').toLowerCase().includes(q))
     .sort((a, b) => (PRI_RANK[a.priority] ?? 9) - (PRI_RANK[b.priority] ?? 9));
 }
