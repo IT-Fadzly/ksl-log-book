@@ -16,4 +16,4 @@ self.FIREBASE_CONFIG = {
   messagingSenderId: '1039774467311',
   appId: '1:1039774467311:web:a0908c27779c71d0f7871a'
 };
-self.FIREBASE_VAPID_KEY = '';   // Cloud Messaging → Web Push certificates → Key pair
+self.FIREBASE_VAPID_KEY = 'BGlb53os5tGOdpeo4pcE58f3jvwUMuT7yUQ4gycGrcoW4FzpBHRNGouY9LxgtgZFNHF-WOoWzHgLy6iuojlkEhg';
