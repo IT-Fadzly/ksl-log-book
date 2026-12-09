@@ -38,6 +38,21 @@ tailwind.config = {
   } }
 }
 </script>
+<!-- the theme, set before anything is drawn so a page never flashes the
+     wrong colours. Matrix is the main look; a page may fix its own theme
+     (Admin is always pink) with data-theme-lock on <html>. -->
+<script>
+  (function () { var el = document.documentElement, t = el.getAttribute('data-theme-lock');
+    try {
+      if (!localStorage.getItem('ksl-theme-v2')) {      /* once: matrix becomes the main look, pink is kept */
+        if (localStorage.getItem('ksl-theme') !== 'pink') localStorage.setItem('ksl-theme', 'matrix');
+        localStorage.setItem('ksl-theme-v2', '1');
+      }
+      if (!t) t = localStorage.getItem('ksl-theme');
+    } catch (e) {}
+    if (!t || t === 'yellow') t = 'matrix';
+    if (t !== 'light') el.classList.add(t); })();
+</script>
 <!-- the stylesheets load fresh on every visit, like the scripts at the end:
      a phone that kept an old copy would miss a new look or colour mode -->
 <script>

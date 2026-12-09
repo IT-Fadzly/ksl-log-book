@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-lock="pink">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -38,6 +38,21 @@ tailwind.config = {
     }
   } }
 }
+</script>
+<!-- the theme, set before anything is drawn so a page never flashes the
+     wrong colours. Matrix is the main look; a page may fix its own theme
+     (Admin is always pink) with data-theme-lock on <html>. -->
+<script>
+  (function () { var el = document.documentElement, t = el.getAttribute('data-theme-lock');
+    try {
+      if (!localStorage.getItem('ksl-theme-v2')) {      /* once: matrix becomes the main look, pink is kept */
+        if (localStorage.getItem('ksl-theme') !== 'pink') localStorage.setItem('ksl-theme', 'matrix');
+        localStorage.setItem('ksl-theme-v2', '1');
+      }
+      if (!t) t = localStorage.getItem('ksl-theme');
+    } catch (e) {}
+    if (!t || t === 'yellow') t = 'matrix';
+    if (t !== 'light') el.classList.add(t); })();
 </script>
 <!-- the stylesheets load fresh on every visit, like the scripts at the end:
      a phone that kept an old copy would miss a new look or colour mode -->
@@ -82,18 +97,6 @@ tailwind.config = {
     <a href="it.html" class="chip chip-ghost">🛠 IT Desk</a>
     <a href="index.html" class="chip chip-ghost">← App</a>
     <button id="btn-signout" class="chip chip-ghost" title="Sign out"><span id="who" class="hidden max-w-[12rem] truncate sm:inline"></span> Sign out</button>
-    <button id="btn-matrix" data-colour="matrix" class="pink-btn matrix-btn pink-btn-compact" title="Matrix mode on / off" aria-label="Matrix mode" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 5 5-5 5M12 18h8"/></svg>
-      <span class="pink-label">Matrix</span>
-    </button>
-    <button id="btn-pink" data-colour="pink" class="pink-btn pink-btn-compact" title="Pink mode on / off" aria-label="Pink mode" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.7 1.2 5 3 1.3-1.8 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2Z"/></svg>
-      <span class="pink-label">Pink</span>
-    </button>
-    <button id="btn-theme" class="icon-btn" title="Light / dark" aria-label="Light or dark theme">
-      <svg class="theme-ico ico-to-dark h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-      <svg class="theme-ico ico-to-light h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    </button>
     <button id="btn-reload" class="icon-btn" title="Reload" aria-label="Reload">
       <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>
     </button>

@@ -26,19 +26,22 @@
 const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbxPV4MGVgnW8637PxZqOxkA14TJKuD3UFisIgZqHxqwZAdLOojmzTNtIVF7cBPaW3VRsA/exec';
 
 if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
-/* ── theme: light, dark, pink or matrix, remembered on this phone ─────
-   Every page reads the same choice. With none saved, the phone's own
-   dark-mode setting decides between light and dark. */
+/* ── theme: matrix (the main look), pink, light or dark ───────────────
+   Remembered on this phone, and every page reads the same choice; with none
+   saved it is matrix. A page can fix its own theme with data-theme-lock on
+   <html> - the Admin page is always pink - without changing the choice the
+   other pages use. The first paint happens in each page's <head>. */
 const THEMES = ['light', 'dark', 'pink', 'matrix'];
 const COLOURS = ['pink', 'matrix'];          // the colour modes, each with its own button
 const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', matrix: '#000000' };
-function getTheme() {
+const LOCK = document.documentElement.getAttribute('data-theme-lock');
+function savedTheme() {
   let t = '';
   try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}
   if (t === 'yellow') t = 'matrix';            // yellow mode became matrix mode
-  if (THEMES.includes(t)) return t;
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return THEMES.includes(t) ? t : 'matrix';
 }
+function getTheme() { return THEMES.includes(LOCK) ? LOCK : savedTheme(); }
 function paintTheme(t) {
   const el = document.documentElement;
   THEMES.forEach(x => { if (x !== 'light') el.classList.toggle(x, t === x); });
@@ -97,8 +100,8 @@ function codeRain(on) {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 }
 function setTheme(t) {
-  if (!THEMES.includes(t)) t = 'light';
-  paintTheme(t);
+  if (!THEMES.includes(t)) t = 'matrix';
+  if (!LOCK) paintTheme(t);
   try { localStorage.setItem('ksl-theme', t); } catch (ignore) {}
   return t;
 }
@@ -110,13 +113,13 @@ function baseTheme() {
   return b === 'dark' ? 'dark' : 'light';
 }
 function toggleColour(c) {
-  const t = getTheme();
+  const t = savedTheme();
   if (t === c) return setTheme(baseTheme());
   if (!COLOURS.includes(t)) { try { localStorage.setItem('ksl-theme-base', t); } catch (ignore) {} }
   return setTheme(c);
 }
 const togglePink = () => toggleColour('pink');
-const toggleDark = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+const toggleDark = () => setTheme(savedTheme() === 'dark' ? 'light' : 'dark');
 
 /* The colour buttons (data-colour="pink" / "matrix") and light/dark, on
    whichever page has them. */
