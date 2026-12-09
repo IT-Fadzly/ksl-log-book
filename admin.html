@@ -43,6 +43,21 @@ tailwind.config = {
 </head>
 <body class="min-h-[100dvh] bg-surface font-sans text-ink antialiased">
 
+<!-- The sign-in gate. Shown by default and taken down by the script once a
+     staff account is signed in. The database enforces the same rule, so this
+     overlay is a courtesy, not the lock. -->
+<div id="gate" class="fixed inset-0 z-[80] grid place-items-center bg-surface px-4" style="background:rgb(var(--surface))">
+  <div id="gate-card" class="glass w-full max-w-xs p-6 text-center">
+    <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-neon text-2xl">⚙️</div>
+    <h1 class="font-display text-lg font-semibold">Admin</h1>
+    <p id="gate-msg" class="mt-1 text-[13px] text-subink">Checking your sign-in…</p>
+    <button id="gate-signin" type="button" class="btn-primary mt-4 w-full !py-2.5" hidden>Sign in with Google</button>
+    <button id="gate-switch" type="button" class="chip chip-ghost mt-3" hidden>Use a different account</button>
+    <div><a href="index.html" class="mt-4 inline-block text-[12px] text-muted underline">← Back to the log book</a></div>
+  </div>
+</div>
+
+
 <div class="bg-stage" aria-hidden="true">
   <div class="aurora aurora-1"></div>
   <div class="aurora aurora-2"></div>
@@ -59,7 +74,8 @@ tailwind.config = {
     </div>
     <a href="it.html" class="chip chip-ghost">🛠 IT Desk</a>
     <a href="index.html" class="chip chip-ghost">← App</a>
-    <button id="btn-reload" class="icon-btn" title="Reload from sheet" aria-label="Reload">
+    <button id="btn-signout" class="chip chip-ghost" title="Sign out"><span id="who" class="hidden max-w-[12rem] truncate sm:inline"></span> Sign out</button>
+    <button id="btn-reload" class="icon-btn" title="Reload" aria-label="Reload">
       <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>
     </button>
   </div>
@@ -70,7 +86,7 @@ tailwind.config = {
   <!-- dashboard -->
   <section class="mb-4 space-y-4">
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div class="stat glass"><p class="stat-label">Total entries</p><p id="s-total" class="stat-num">0</p><p class="stat-foot">in the sheet</p></div>
+      <div class="stat glass"><p class="stat-label">Total entries</p><p id="s-total" class="stat-num">0</p><p id="s-total-foot" class="stat-foot">in this period</p></div>
       <div class="stat glass"><p class="stat-label">Open</p><p id="s-open" class="stat-num">0</p><p class="stat-foot">awaiting action</p></div>
       <div class="stat glass"><p class="stat-label">Resolved</p><p id="s-res" class="stat-num">0</p><p id="s-rate" class="stat-foot">0% closed</p></div>
       <div class="stat glass"><p class="stat-label">Today</p><p id="s-today" class="stat-num">0</p><p class="stat-foot">logged today</p></div>
@@ -146,9 +162,24 @@ tailwind.config = {
             <button id="brand-save" class="btn-primary !py-2.5 !px-5">Save appearance</button>
             <span id="brand-state" class="text-[12px] text-muted"></span>
           </div>
-          <p class="text-[11px] text-muted">Kept in the sheet, so it survives a redeploy. Other screens pick it up the next time they are opened.</p>
+          <p class="text-[11px] text-muted">Kept in the database, so it survives a redeploy. Other screens pick it up the next time they are opened.</p>
         </div>
       </div>
+    </div>
+
+    <!-- who may sign in to the IT Desk and this page -->
+    <div class="glass mt-4 p-5">
+      <h3 class="chart-title">Staff access</h3>
+      <p class="chart-sub">Google accounts that may sign in. IT staff use the IT Desk; admins also get this page.</p>
+
+      <div id="staff-list" class="mt-4 space-y-2 text-[13px]"></div>
+
+      <form id="staff-form" class="mt-4 flex flex-wrap items-center gap-2">
+        <input id="staff-email" type="email" required placeholder="name@gmail.com" class="input min-w-[14rem] flex-1 !py-2" aria-label="Google email" />
+        <select id="staff-role" class="mini-select" aria-label="Role"><option value="it">IT staff</option><option value="admins">Admin</option></select>
+        <button type="submit" class="btn-primary !py-2 !px-4">Add</button>
+      </form>
+      <p class="mt-3 text-[11px] text-muted">They sign in with this Google account on the IT Desk. Removing someone locks them out at once, on every phone.</p>
     </div>
 
     <!-- new-request alerts on the admin's phone, through Firebase -->
@@ -182,6 +213,11 @@ tailwind.config = {
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <select id="f-status" class="mini-select"><option value="">All status</option><option>Open</option><option>In Progress</option><option>On Hold</option><option>Resolved</option></select>
         <select id="f-dept" class="mini-select"><option value="">All departments</option></select>
+        <select id="f-period" class="mini-select" aria-label="Period">
+          <option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option>
+          <option value="365">Last 12 months</option><option value="0">Everything</option>
+        </select>
+        <button id="btn-export" class="chip chip-ghost">Export CSV</button>
         <span id="state" class="ml-auto text-[12px] text-muted"></span>
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -211,7 +247,7 @@ tailwind.config = {
   </div>
     <div id="empty" class="glass hidden p-10 text-center">
       <p class="font-display text-lg font-semibold">Nothing to show</p>
-      <p class="mt-1 text-[13px] text-subink">No rows matched, or the sheet is empty.</p>
+      <p class="mt-1 text-[13px] text-subink">No jobs matched, or none were filed in this period.</p>
     </div>
   </section>
 </main>
@@ -224,16 +260,24 @@ tailwind.config = {
 <div id="toast-wrap" class="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
   /* Load the app with a fresh URL every time. The pages are meant to be
      uncached, and a fixed ?v= number only works if it is remembered to be
-     bumped — this cannot be forgotten. */
+     bumped — this cannot be forgotten. store.js goes first: the page uses it. */
   (function () {
-    var s = document.createElement('script');
-    s.src = 'assets/js/admin.js?t=' + Date.now();
-    document.body.appendChild(s);
+    var t = Date.now();
+    var a = document.createElement('script');
+    a.src = 'assets/js/store.js?t=' + t;
+    a.onload = function () {
+      var s = document.createElement('script');
+      s.src = 'assets/js/admin.js?t=' + t;
+      document.body.appendChild(s);
+    };
+    document.body.appendChild(a);
   })();
 </script>
 </body>

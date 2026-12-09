@@ -64,7 +64,7 @@ tailwind.config = {
     </div>
     </div>
 
-    <button id="btn-sync" class="icon-btn" title="Reload from the sheet" aria-label="Reload from the sheet">
+    <button id="btn-sync" class="icon-btn" title="Refresh" aria-label="Refresh">
       <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>
     </button>
     <button id="btn-lang" class="icon-btn" title="Bahasa / English" aria-label="Toggle language">
@@ -96,7 +96,7 @@ tailwind.config = {
         <div>
           <p class="text-[11px] uppercase tracking-[.22em] text-neon" data-i18n="form.kicker">Service request</p>
           <h2 class="mt-1 font-display text-2xl font-bold tracking-tight" data-i18n="form.title">What do you need? 👋</h2>
-          <p class="mt-1 text-[13px] text-subink" data-i18n="form.sub">Takes about a minute. Saved straight into the Google Sheet.</p>
+          <p class="mt-1 text-[13px] text-subink" data-i18n="form.sub">Takes about a minute. Saved straight into the log book.</p>
         </div>
         <div class="hidden shrink-0 sm:block">
           <div class="progress-ring" id="ring"><span id="ring-val" class="font-mono text-[13px] font-semibold">0%</span></div>
@@ -288,7 +288,7 @@ tailwind.config = {
     <div id="log-empty" class="glass hidden p-10 text-center">
       <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-panel text-2xl">🗒</div>
       <p class="font-display text-lg font-semibold" data-i18n="log.empty">Nothing here yet ✨</p>
-      <p class="mt-1 text-[13px] text-subink" data-i18n="log.emptysub">Your entries will show up here the moment you send one.</p>
+      <p class="mt-1 text-[13px] text-subink" data-i18n="log.emptysub">Requests you send from this phone show up here, with their progress.</p>
     </div>
   </section>
 
@@ -315,14 +315,23 @@ tailwind.config = {
 
 <div id="toast-wrap" class="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6"></div>
 
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
   /* Load the app with a fresh URL every time. The pages are meant to be
      uncached, and a fixed ?v= number only works if it is remembered to be
-     bumped — this cannot be forgotten. */
+     bumped — this cannot be forgotten. store.js goes first: the page uses it. */
   (function () {
-    var s = document.createElement('script');
-    s.src = 'assets/js/app.js?t=' + Date.now();
-    document.body.appendChild(s);
+    var t = Date.now();
+    var a = document.createElement('script');
+    a.src = 'assets/js/store.js?t=' + t;
+    a.onload = function () {
+      var s = document.createElement('script');
+      s.src = 'assets/js/app.js?t=' + t;
+      document.body.appendChild(s);
+    };
+    document.body.appendChild(a);
   })();
 </script>
 </body>

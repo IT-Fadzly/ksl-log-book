@@ -1,6 +1,24 @@
 /**
- * KSL Digital Log Book — Google Sheets backend
+ * KSL Digital Log Book — Apps Script
  * ---------------------------------------------------------------------
+ * THE LOG BOOK NOW LIVES IN FIREBASE (Firestore). This script is kept for:
+ *   1. push alerts to staff phones (it holds the Firebase service account,
+ *      which must never be in a web page), and
+ *   2. migrateToFirestore(): copies every row of this sheet into Firestore,
+ *      once. Run it from the editor; it is safe to run again.
+ * The sheet API below is switched off (SHEET_API = false), so the sheet can
+ * no longer be read or written through the web app. Everything under
+ * "sheet API" is left in place only so it can be switched back on.
+ *
+ * Push actions accepted on POST:
+ *   {action:'notifyJob', id}          → ring the staff phones about a new job
+ *                                       (the job is read back from Firestore)
+ *   {action:'notify'|'saveToken'|'dropToken'|'testNotify', idToken, ...}
+ *                                     → alert settings; idToken must belong
+ *                                       to someone on the staff list
+ * ---------------------------------------------------------------------
+ * The original notes on the sheet backend follow.
+ *
  * Paste this into  Extensions → Apps Script  ON THE SHEET ITSELF (that
  * makes the script "bound" to the sheet, which is what keeps the
  * permission request down to a single, narrow scope), then
@@ -41,6 +59,15 @@ var SETTINGS_TAB = 'Settings';             // the look of the app: logo, name, p
 var SECRET    = '';                        // set a string here + in the app to lock it down
 var ADMIN_KEY = '';                        // set a passphrase to gate edit + delete
 var MAX_LIST = 10000;
+var SHEET_API = false;                     // true = the old sheet actions work again
+
+/* The Firebase web API key — the same public value as in firebase-config.js.
+   Used only to check a staff member's sign-in with Google. */
+var FIREBASE_API_KEY = 'AIzaSyCQfsrAy-_Ti1HWtP9tPLTSQ3vlutabGaQ';
+
+/* The first admin: type YOUR Google email here before running
+   migrateToFirestore(). After that, admins are managed on the Admin page. */
+var FIRST_ADMIN = '';
 var IMAGES   = true;                       // false = store "(signed)" text instead of the image
 
 var HEADERS = [
@@ -110,6 +137,13 @@ function doPost(e) {
       lock.waitLock(28000);
     }
 
+    if (SHEET_API_ACTIONS.indexOf(body.action) !== -1 && !SHEET_API) {
+      return reply({ ok: false, error: 'The Google Sheet is retired — the log book is in Firebase now' });
+    }
+    if (PUSH_ACTIONS.indexOf(body.action) !== -1 && !staffEmail_(body.idToken)) {
+      return reply({ ok: false, error: 'Sign in with a staff account first' });
+    }
+
     if (SECRET && body.secret !== SECRET) return reply({ ok: false, error: 'Bad secret' });
 
     var admin = ['update', 'delete', 'saveSettings', 'notify', 'saveToken', 'dropToken', 'testNotify'].indexOf(body.action) !== -1;
@@ -119,6 +153,7 @@ function doPost(e) {
 
     switch (body.action) {
       case 'ping':   return reply(ping_());
+      case 'notifyJob': return reply(notifyJob_(body.id));
       case 'append':
         var added = append_(body.entry);
         /* The row is safely in; let the next writer in before calling out to
@@ -152,9 +187,13 @@ function doPost(e) {
   }
 }
 
+var SHEET_API_ACTIONS = ['append', 'update', 'start', 'pause', 'resume', 'finish', 'delete',
+                         'list', 'media', 'rev', 'settings', 'saveSettings'];
+var PUSH_ACTIONS = ['notify', 'saveToken', 'dropToken', 'testNotify'];
+
 /** Opening the /exec URL in a browser shows a health check. */
 function doGet() {
-  return reply(ping_());
+  return reply({ ok: true, service: 'KSL Log Book alerts', firebase: !!serviceAccount_() });
 }
 
 /* ── actions ───────────────────────────────────────────────────────── */
@@ -593,18 +632,18 @@ function dropToken_(token) {
   return notifySettings_();
 }
 
-/** An OAuth token for FCM, signed with the service account and kept for 50
-    minutes — every push after the first skips the round trip. */
+/** An OAuth token for FCM and Firestore, signed with the service account and
+    kept for 50 minutes — every call after the first skips the round trip. */
 function fcmAccess_(sa) {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('fcmAccess');
+  var hit = cache.get('gAccess');
   if (hit) return hit;
 
   var now = Math.floor(Date.now() / 1000);
   var b64 = function (o) { return Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, ''); };
   var unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
     iss: sa.client_email, aud: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    scope: 'https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore',
     iat: now, exp: now + 3600
   });
   var sig = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(unsigned, sa.private_key)).replace(/=+$/, '');
@@ -616,7 +655,7 @@ function fcmAccess_(sa) {
   var d = {};
   try { d = JSON.parse(res.getContentText()); } catch (ignore) {}
   if (!d.access_token) throw new Error('Firebase sign-in failed: ' + (d.error_description || d.error || res.getResponseCode()));
-  cache.put('fcmAccess', d.access_token, 3000);
+  cache.put('gAccess', d.access_token, 3000);
   return d.access_token;
 }
 
@@ -683,6 +722,234 @@ function notifyNew_(e) {
       data: { id: String(e.id || ''), ticket: String(e.ticket || '') }
     });
   } catch (ignore) {}                       // a missed push must never cost the entry
+}
+
+/* ── Firestore ─────────────────────────────────────────────────────────
+   The log book's database. This script reaches it over the REST API with the
+   same service account that sends the alerts, which is why it can read the
+   staff list and copy the sheet across: the service account is not bound by
+   firestore.rules — those apply to the web pages. */
+
+function fsBase_(sa) {
+  return 'https://firestore.googleapis.com/v1/projects/' + sa.project_id + '/databases/(default)/documents';
+}
+function fsName_(sa, path) {
+  return 'projects/' + sa.project_id + '/databases/(default)/documents/' + path;
+}
+
+/** A plain value → a Firestore value. Dates become timestamps. */
+function fsVal_(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return (v % 1 === 0) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal_) } };
+  if (typeof v === 'object') {
+    var f = {};
+    for (var k in v) if (v.hasOwnProperty(k)) f[k] = fsVal_(v[k]);
+    return { mapValue: { fields: f } };
+  }
+  return { stringValue: String(v) };
+}
+
+/** A Firestore value → a plain one. Timestamps come back as ISO strings. */
+function fsPlain_(x) {
+  if (!x) return null;
+  if ('stringValue' in x) return x.stringValue;
+  if ('integerValue' in x) return Number(x.integerValue);
+  if ('doubleValue' in x) return x.doubleValue;
+  if ('booleanValue' in x) return x.booleanValue;
+  if ('timestampValue' in x) return x.timestampValue;
+  if ('arrayValue' in x) return (x.arrayValue.values || []).map(fsPlain_);
+  if ('mapValue' in x) return fsFields_(x.mapValue.fields);
+  return null;
+}
+function fsFields_(fields) {
+  var o = {};
+  for (var k in (fields || {})) if (fields.hasOwnProperty(k)) o[k] = fsPlain_(fields[k]);
+  return o;
+}
+
+function fsCall_(method, url, body) {
+  var sa = serviceAccount_();
+  if (!sa) throw new Error('Firebase is not set up — add ' + FCM_KEY_PROP + ' under Script properties');
+  var opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + fcmAccess_(sa) } };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  var res = UrlFetchApp.fetch(url, opt);
+  var data = {};
+  try { data = JSON.parse(res.getContentText() || '{}'); } catch (ignore) {}
+  return { code: res.getResponseCode(), data: data };
+}
+
+/** One document as a plain object, or null if there is none. */
+function fsGet_(path) {
+  var sa = serviceAccount_();
+  var r = fsCall_('get', fsBase_(sa) + '/' + path);
+  if (r.code === 404) return null;
+  if (r.code >= 300) throw new Error('Firestore said ' + r.code + ': ' + JSON.stringify(r.data).slice(0, 300) + fsHint_(r));
+  return fsFields_(r.data.fields);
+}
+
+/** A write that replaces the whole document at path. */
+function fsSet_(path, obj) {
+  var f = {};
+  for (var k in obj) if (obj.hasOwnProperty(k)) f[k] = fsVal_(obj[k]);
+  return { update: { name: fsName_(serviceAccount_(), path), fields: f } };
+}
+
+/** Apply writes in one go: all of them land, or none. */
+function fsCommit_(writes) {
+  if (!writes.length) return;
+  var r = fsCall_('post', fsBase_(serviceAccount_()) + ':commit', { writes: writes });
+  if (r.code >= 300) throw new Error('Firestore said ' + r.code + ': ' + JSON.stringify(r.data).slice(0, 300) + fsHint_(r));
+}
+
+/** The ids already in a collection, so a second run skips them. */
+function fsIds_(coll) {
+  var base = fsBase_(serviceAccount_()) + '/' + coll + '?pageSize=300&mask.fieldPaths=status';
+  var seen = {}, token = '';
+  do {
+    var r = fsCall_('get', base + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    if (r.code >= 300) throw new Error('Firestore said ' + r.code + ': ' + JSON.stringify(r.data).slice(0, 300) + fsHint_(r));
+    (r.data.documents || []).forEach(function (d) { seen[d.name.split('/').pop()] = true; });
+    token = r.data.nextPageToken || '';
+  } while (token);
+  return seen;
+}
+
+function fsHint_(r) {
+  var t = JSON.stringify(r.data);
+  if (r.code === 404 || /does not exist|NOT_FOUND/.test(t)) return ' — has the Firestore database been created in the Firebase console?';
+  if (r.code === 403) return ' — the service account cannot reach Firestore; use the key from Project settings → Service accounts';
+  return '';
+}
+
+/* ── who is asking ─────────────────────────────────────────────────────
+   The alert settings are for staff only. The page sends its Firebase
+   sign-in token; Google says whose it is, and the staff list in Firestore
+   says whether they are allowed. The answer is kept for ten minutes. */
+function staffEmail_(idToken) {
+  idToken = String(idToken || '');
+  if (idToken.length < 100) return '';
+  var cache = CacheService.getScriptCache();
+  var key = 'who' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)).slice(0, 40);
+  var hit = cache.get(key);
+  if (hit) return hit;
+
+  var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ idToken: idToken })
+  });
+  var d = {};
+  try { d = JSON.parse(res.getContentText()); } catch (ignore) {}
+  var u = d.users && d.users[0];
+  if (!u || !u.email || !u.emailVerified) return '';
+
+  var email = String(u.email).toLowerCase();
+  var staff = fsGet_('config/staff') || {};
+  var all = (staff.admins || []).concat(staff.it || []).map(function (x) { return String(x).toLowerCase(); });
+  if (all.indexOf(email) === -1) return '';
+  cache.put(key, email, 600);
+  return email;
+}
+
+/* ── ring the phones about a new job ───────────────────────────────────
+   Anyone may ask, but the job is read back from Firestore and must be
+   brand new, so this cannot be used to send a made-up alert, and each job
+   rings once. */
+function notifyJob_(id) {
+  id = String(id || '');
+  if (!/^[\w-]{4,80}$/.test(id)) return { ok: false, error: 'Bad id' };
+  var cache = CacheService.getScriptCache();
+  if (cache.get('rang' + id)) return { ok: true, already: true };
+  var j = fsGet_('jobs/' + id);
+  if (!j) return { ok: false, error: 'Not found' };
+  var age = Date.now() - new Date(j.createdAt).getTime();
+  if (!(age >= 0 && age < 15 * 60000)) return { ok: true, skipped: 'not new' };
+  cache.put('rang' + id, '1', 21600);
+  notifyNew_({ id: id, ticket: j.ticket, name: j.name, department: j.department, priority: j.priority, request: j.request });
+  return { ok: true };
+}
+
+/* ── the move from the sheet ───────────────────────────────────────────
+   Run migrateToFirestore() from the editor (choose it in the toolbar, then
+   Run). It copies every row of the Log Book tab, with its signature, photo
+   and the whole pause/resume history, into Firestore. Jobs already there are
+   skipped, so it is safe to run again — for instance to pick up a request
+   filed on the old app while the switch was being made. It also sets up the
+   first admin (FIRST_ADMIN, above), copies the logo and name, and makes sure
+   today's ticket numbers carry on from the sheet's. */
+function migrateToFirestore() {
+  var sa = serviceAccount_();
+  if (!sa) throw new Error('Add the Firebase key under Project Settings → Script properties as ' + FCM_KEY_PROP + ' first');
+
+  // 1. the staff list, so someone can sign in
+  var staff = fsGet_('config/staff');
+  if (!staff) {
+    var first = String(FIRST_ADMIN || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(first)) {
+      throw new Error('Type your Google email into FIRST_ADMIN near the top of this file, save, and run again.');
+    }
+    fsCommit_([fsSet_('config/staff', { admins: [first], it: [] })]);
+    Logger.log('Staff list created: %s is the first admin', first);
+  } else {
+    Logger.log('Staff list already there: %s admin(s)', (staff.admins || []).length);
+  }
+
+  // 2. the logo and name
+  if (!fsGet_('config/settings')) {
+    var st = settings_().settings;
+    fsCommit_([fsSet_('config/settings', {
+      logo: st.logo || '', appName: st.appName || '', logoPos: st.logoPos === 'center' ? 'center' : 'left'
+    })]);
+    Logger.log('Appearance copied');
+  }
+
+  // 3. the jobs
+  var have = fsIds_('jobs');
+  var s = sheet_();
+  var last = s.getLastRow();
+  var values = last >= 2 ? s.getRange(2, 1, last - 1, HEADERS.length).getValues() : [];
+  var writes = [], copied = 0, skipped = 0, today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd'), todayMax = 0;
+
+  for (var i = 0; i < values.length; i++) {
+    var r = values[i];
+    var id = String(r[0] || '').trim();
+    if (!id) continue;
+    var ticket = String(r[1] || '');
+    var m = /^LOG-(\d{8})-(\d+)$/.exec(ticket);
+    if (m && m[1] === today) todayMax = Math.max(todayMax, Number(m[2]));
+    if (have[id]) { skipped++; continue; }
+
+    var created = safeDate_(r[13]);
+    var sig = String(r[15] || ''), photo = String(r[16] || '');
+    var job = {
+      ticket: ticket, date: fmtDate_(r[2]), time: fmtTime_(r[3]),
+      name: String(r[4] || ''), department: String(r[5] || ''), category: String(r[6] || ''),
+      priority: String(r[7] || 'Medium'), request: String(r[8] || ''), status: String(r[9] || 'Open'),
+      hasSignature: !!(r[10] || sig), hasPhoto: !!(r[11] || photo),
+      device: String(r[12] || ''), created: created.toISOString(), createdAt: created,
+      timeOut: fmtTime_(r[17]), timeReturned: fmtTime_(r[18]), duration: String(r[19] || ''),
+      startedAt: iso_(r[20]), finishedAt: iso_(r[21]), resolution: String(r[22] || ''),
+      pausedAt: iso_(r[23]), heldMs: Number(r[24] || 0),
+      holds: holds_(r[25]).map(function (h) { return { p: h[0] || '', r: h[1] || '', f: h[2] || '' }; })
+    };
+    writes.push(fsSet_('jobs/' + id, job));
+    if (sig || photo) writes.push(fsSet_('media/' + id, { signature: sig, photo: photo, createdAt: created }));
+    copied++;
+
+    if (writes.length >= 20) { fsCommit_(writes); writes = []; }
+  }
+  fsCommit_(writes);
+
+  // 4. today's ticket numbers carry on where the sheet left off
+  if (todayMax) {
+    var c = fsGet_('counters/' + today);
+    if (!c || Number(c.n || 0) < todayMax) fsCommit_([fsSet_('counters/' + today, { n: todayMax })]);
+  }
+
+  Logger.log('Done: %s job(s) copied, %s already in Firestore. The sheet itself is untouched.', copied, skipped);
 }
 
 /* ── helpers ───────────────────────────────────────────────────────── */
@@ -823,7 +1090,10 @@ function setup() {
     UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { muteHttpExceptions: true });   // asks for the permission now
     return;
   }
-  CacheService.getScriptCache().remove('fcmAccess');
+  CacheService.getScriptCache().remove('gAccess');
   fcmAccess_(sa);
   Logger.log('Firebase ready: project %s · %s phone(s) registered', sa.project_id, tokens_().length);
+  var staff = fsGet_('config/staff');
+  Logger.log(staff ? 'Firestore ready: ' + (staff.admins || []).length + ' admin(s), ' + (staff.it || []).length + ' IT staff'
+                   : 'Firestore reachable, but there is no staff list yet — run migrateToFirestore()');
 }

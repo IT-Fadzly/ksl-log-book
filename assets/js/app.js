@@ -1,19 +1,18 @@
 /* ══════════════════════════════════════════════════════════════════════
    KSL Digital Log Book
-   The Google Sheet is the only store. Nothing is kept in localStorage and
-   nothing is cached: every load reads the sheet, and an entry is only
-   "saved" once the sheet has confirmed the row.
+   The request form, and the requests filed from this phone. Jobs live in
+   Firebase (see store.js); an entry is only "saved" once the database has
+   confirmed it. The one thing this phone remembers is which jobs it filed,
+   so it can show their progress — nobody else's jobs are ever downloaded
+   here, and the database would refuse to list them anyway.
    ════════════════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
-
-const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzA9VCYE6btfC8hlbblRBepxCfendnU-oi8olLrE3VSbNlfnTPuTeqgd2KrCTWCZRjJTg/exec';
 
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* Session state only — gone when the tab closes, by design. */
 let rows = [];
 let lang = 'en';
 let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -24,7 +23,7 @@ const I18N = {
   ms: {
     'nav.new': 'Entri Baru', 'nav.log': 'Buku Log',
     'form.kicker': 'Permohonan Servis', 'form.title': 'Apa yang anda perlukan? 👋',
-    'form.sub': 'Kira-kira seminit. Setiap entri disimpan terus ke Google Sheet.',
+    'form.sub': 'Kira-kira seminit. Setiap entri disimpan terus ke buku log.',
     'form.ticket': 'Tiket', 'form.auto': 'auto',
     'f.when': 'Bila ia berlaku?', 'f.now': 'Sekarang', 'f.date': 'Tarikh', 'f.time': 'Masa',
     'f.who': 'Siapa yang bertanya?', 'f.name': 'Nama pengguna', 'f.dept': 'Jabatan',
@@ -40,7 +39,7 @@ const I18N = {
     'pri.low': 'Rendah', 'pri.med': 'Sederhana', 'pri.high': 'Tinggi', 'pri.crit': 'Kritikal',
     'log.search': 'Cari nama, tiket, permohonan...', 'log.export': 'Eksport CSV',
     'log.dates': 'Tarikh', 'log.today': 'Hari ini', 'log.anydate': 'Semua tarikh',
-    'log.empty': 'Tiada entri lagi ✨', 'log.emptysub': 'Entri akan muncul di sini sebaik dihantar.',
+    'log.empty': 'Tiada entri lagi ✨', 'log.emptysub': 'Permohonan yang dihantar dari telefon ini akan muncul di sini.',
     'log.perpage': 'Baris setiap halaman', 'log.of': 'daripada'
   }
 };
@@ -105,7 +104,7 @@ $('#btn-lang').addEventListener('click', () => {
 function show(view) {
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + view));
   $$('[data-view]').forEach(b => b.classList.toggle('is-on', b.dataset.view === view));
-  if (view === 'log') loadRows();
+  if (view === 'log') renderLog();
   scrollTo({ top: 0, behavior: 'smooth' });
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', () => { show(b.dataset.view); buzz(); }));
@@ -122,7 +121,7 @@ const ST_CLASS  = { 'Open': 'st-open', 'In Progress': 'st-in-progress', 'On Hold
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" class="inline-block h-[14px] w-[14px] align-[-2px]"><path d="M4 13.5 9.8 19.5 20 5"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="inline-block h-[13px] w-[13px] align-[-2px]"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.4l3.3 2"/></svg>';
 
-/** How long a task has been running, or took. The sheet keeps the clock. */
+/** How long a task has been running, or took. */
 function humanDur(ms) {
   const mins = Math.max(0, Math.round(ms / 60000));
   if (mins < 1) return 'under a minute';
@@ -186,90 +185,61 @@ function timeline(r) {
 const timelineRow = r => r.startedAt
   ? `<div class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px]">${timeline(r)}</div>` : '';
 
-function timing(r) {
-  if (r.finishedAt || r.duration) {
-    const took = r.duration || humanDur(workedMs(r));
-    const span = `${esc(r.timeOut || '—')} → <b>${esc(r.timeReturned || '—')}</b>`;
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-aqua)">${TICK} ${span}${took ? ` · took <b>${esc(took)}</b>` : ''}${esc(daysLabel(r))}</span>`;
-  }
-  if (r.pausedAt) {
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-orange)">${CLOCK} on hold after <b>${esc(humanDur(workedMs(r)))}</b>${esc(daysLabel(r))}</span>`;
-  }
-  if (r.startedAt || r.timeOut) {
-    const run = r.startedAt ? ` · running <b>${esc(humanDur(workedMs(r)))}</b>` : '';
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-orange)">${CLOCK} started ${esc(r.timeOut || '—')}${run}${esc(daysLabel(r))}</span>`;
-  }
-  return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-yellow)">${CLOCK} waiting for IT to start</span>`;
+/** The number shown on the form is a preview: the real one is handed out
+    by the database at the moment the entry is saved. */
+async function showTicket() {
+  $('#ticket-id').textContent = await KSL.peekTicket();
 }
 
-/** Ticket numbers come from the sheet, so two phones never mint the same one. */
-function nextTicket() {
-  const day = isoOf(new Date()).replace(/-/g, '');
-  const n = rows.filter(r => r.ticket && r.ticket.indexOf(day) !== -1).length + 1;
-  return `LOG-${day}-${String(n).padStart(3, '0')}`;
+/* ── my jobs ───────────────────────────────────────────────────────────
+   The ids of the jobs filed from this phone, newest first. The database
+   lets anyone read a job back by its id for 60 days, so these are followed
+   live: Start, Hold and Finish on the IT Desk show up here as they happen. */
+const MINE_KEY = 'ksl-my-jobs', MINE_MAX = 40;
+const mine = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); } catch { return []; } };
+function remember(id) {
+  const list = [id].concat(mine().filter(x => x !== id)).slice(0, MINE_MAX);
+  try { localStorage.setItem(MINE_KEY, JSON.stringify(list)); } catch (ignore) {}
+}
+function forget(id) {
+  try { localStorage.setItem(MINE_KEY, JSON.stringify(mine().filter(x => x !== id))); } catch (ignore) {}
 }
 
-/* ── the sheet ─────────────────────────────────────────────────────── */
-async function callSheet(payload) {
-  const res = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    cache: 'no-store',
-    redirect: 'follow'
-  });
-  const text = await res.text();
-  let data; try { data = JSON.parse(text); } catch { throw new Error('Unexpected reply from the sheet'); }
-  if (!data.ok) throw new Error(data.error || 'Rejected by the sheet');
-  return data;
-}
-
-let loading = false;
-async function loadRows(loud) {
-  if (loading) return;
-  loading = true;
-  const icon = $('#btn-sync svg'); icon.classList.add('spin');
-  try {
-    const data = await callSheet({ action: 'list', lite: true });
-    rows = (data.rows || []).slice().reverse();          // newest first
+const watching = new Map(), byId = new Map();
+let paintQueued = false;
+function repaint() {
+  if (paintQueued) return;
+  paintQueued = true;
+  requestAnimationFrame(() => {
+    paintQueued = false;
+    rows = [...byId.values()].sort((a, b) => b.createdMs - a.createdMs);
     $('#tab-count').textContent = rows.length;
     renderLog();
-    $('#ticket-id').textContent = nextTicket();
-    if (loud) toast(`Loaded ${rows.length} entries.`);
-  } catch (err) {
-    renderLog();
-    toast('Cannot reach the sheet: ' + err.message, 'err', 5000);
-  } finally {
-    loading = false; icon.classList.remove('spin');
-  }
+  });
+}
+
+function loadRows(loud) {
+  const ids = mine();
+  ids.forEach(id => {
+    if (watching.has(id)) return;
+    watching.set(id, KSL.watchJob(id, row => {
+      if (row) byId.set(id, row);
+      else { byId.delete(id); forget(id); }          // deleted by an admin
+      repaint();
+    }, () => {
+      /* older than 60 days: the database no longer hands it to this phone */
+      byId.delete(id); forget(id);
+      const stop = watching.get(id); if (stop) stop();
+      watching.delete(id); repaint();
+    }));
+  });
+  repaint();
+  showTicket();
+  if (loud) toast(ids.length ? `Following ${ids.length} of your requests.` : 'No requests from this phone yet.');
 }
 $('#btn-sync').addEventListener('click', () => loadRows(true));
-addEventListener('online', () => { $('#net-state').textContent = 'online'; loadRows(); });
+addEventListener('online', () => { $('#net-state').textContent = 'online'; showTicket(); });
 addEventListener('offline', () => { $('#net-state').textContent = 'offline'; });
-
-
-/* ── live updates ──────────────────────────────────────────────────────
-   Apps Script cannot push, so this polls — but only a tiny revision marker,
-   and only while the tab is on screen. The full list is fetched just when
-   that marker moves, which keeps the script's daily quota intact. A slower
-   full refresh also runs, to catch edits typed straight into the sheet. */
-let rev = null, polling = false;
-
-async function pollRev() {
-  if (polling || document.hidden) return;
-  polling = true;
-  try {
-    const d = await callSheet({ action: 'rev' });
-    if (rev === null) rev = d.rev;
-    else if (d.rev !== rev) { rev = d.rev; await loadRows(); }
-  } catch (ignore) {
-    /* a failed poll is not worth telling anyone about */
-  } finally { polling = false; }
-}
-
-setInterval(pollRev, 10000);
-setInterval(() => { if (!document.hidden) loadRows(); }, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pollRev(); });
 
 /* ══ FORM ═════════════════════════════════════════════════════════════ */
 const form = $('#entry-form');
@@ -316,7 +286,7 @@ function updateProgress() {
   if (ring) { ring.style.setProperty('--p', pct); $('#ring-val').textContent = pct + '%'; }
 }
 
-/* ── photo: stepped down until it fits one spreadsheet cell ────────── */
+/* ── photo: stepped down until it is small enough to keep ─────────── */
 const CELL_CHARS = 45000;
 function encodeToFit(img, maxChars) {
   const steps = [[900, .7], [760, .62], [640, .55], [520, .5], [420, .45], [340, .4]];
@@ -340,7 +310,7 @@ $('#photo-input').addEventListener('change', e => {
     $('#photo-wrap').classList.replace('hidden', 'flex');
     URL.revokeObjectURL(img.src);
     toast(photoData.length <= CELL_CHARS ? 'Photo attached.'
-      : 'Photo is very large — it may not reach the sheet.', photoData.length <= CELL_CHARS ? 'ok' : 'err');
+      : 'Photo is very large — it may not save.', photoData.length <= CELL_CHARS ? 'ok' : 'err');
   };
   img.src = URL.createObjectURL(file);
 });
@@ -390,7 +360,7 @@ $('#sig-undo').addEventListener('click', () => { strokes.pop(); redrawPad(); upd
 $('#sig-clear').addEventListener('click', () => { strokes = []; redrawPad(); updateProgress(); buzz(); });
 addEventListener('resize', fitPad);
 
-/** Cropped, capped PNG — small enough to live in one spreadsheet cell. */
+/** Cropped, capped PNG — a few tens of KB at most. */
 function signaturePNG() {
   if (!strokes.length) return '';
   const MAX_W = 420, PAD = 10;
@@ -415,7 +385,7 @@ function signaturePNG() {
   return c.toDataURL('image/png');
 }
 
-/* ── submit: nothing is kept locally, so the sheet must confirm ────── */
+/* ── submit: the database must confirm before the form is cleared ──── */
 const markBad = (el, bad) => el.classList.toggle('is-bad', bad);
 
 form.addEventListener('submit', async e => {
@@ -434,29 +404,30 @@ form.addEventListener('submit', async e => {
 
   if (!navigator.onLine) return toast('You are offline. The entry needs a connection to save.', 'err', 5000);
 
+  /* The id is long and random: it is what lets this phone read the job back,
+     so it must not be guessable. */
+  const rnd = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join('');
   const entry = {
-    id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    ticket: $('#ticket-id').textContent,
+    id: 'e' + Date.now().toString(36) + rnd,
     date: form.date.value, time: form.time.value,
-    name: form.name.value.trim(), department: chosenDept(),
-    category, priority, request: form.request.value.trim(),
-    status: 'Open', signature: signaturePNG(), photo: photoData,
-    device: navigator.platform || 'web', created: new Date().toISOString()
+    name: form.name.value.trim().slice(0, 120), department: chosenDept().slice(0, 80),
+    category, priority, request: form.request.value.trim().slice(0, 4000),
+    signature: signaturePNG(), photo: photoData,
+    device: String(navigator.platform || 'web').slice(0, 120), created: new Date().toISOString()
   };
 
   const btn = $('#btn-submit'), label = btn.innerHTML;
-  btn.disabled = true; btn.innerHTML = '<span>Saving to the sheet…</span>';
+  btn.disabled = true; btn.innerHTML = '<span>Saving…</span>';
   try {
-    await callSheet({ action: 'append', entry });
-    rows.unshift(entry);
-    $('#tab-count').textContent = rows.length;
+    const ticket = await KSL.createJob(entry);
+    remember(entry.id);
+    loadRows();
     buzz([18, 40, 18]); celebrate();
-    toast(`Saved to the sheet · ${entry.ticket}`);
+    toast(`Saved · ${ticket}`);
     resetForm();
-    renderLog();
   } catch (err) {
     // The form is deliberately left as it is so nothing typed is lost.
-    toast('Not saved: ' + err.message + ' — try again.', 'err', 6000);
+    toast('Not saved: ' + KSL.why(err) + ' — try again.', 'err', 6000);
   } finally {
     btn.disabled = false; btn.innerHTML = label;
   }
@@ -475,16 +446,16 @@ function resetForm() {
   $('#char-count').textContent = '0';
   $$('.input').forEach(i => markBad(i, false));
   stampNow();
-  $('#ticket-id').textContent = nextTicket();
+  showTicket();
   updateProgress();
 }
 
 
 /* ── images on demand ──────────────────────────────────────────────────
-   The listing arrives without pictures so a refresh stays small, and the
+   A job arrives without its pictures so an update stays small, and the
    pictures are fetched separately. They are kept in a cache keyed by entry id
-   rather than written onto the row objects: every refresh replaces those
-   objects, so anything held on them alone would disappear on the next poll. */
+   rather than written onto the row objects: every update replaces those
+   objects, so anything held on them alone would disappear on the next one. */
 const mediaCache = new Map();
 const inFlight = new Set();
 
@@ -503,9 +474,9 @@ async function fetchMedia(ids) {
   if (!want.length) return false;
   want.forEach(id => inFlight.add(id));
   try {
-    const { media } = await callSheet({ action: 'media', ids: want });
+    const got = await Promise.all(want.map(id => KSL.getMedia(id).catch(() => ({ signature: '', photo: '' }))));
     // Cache the misses too, so a row without pictures is never asked for twice.
-    want.forEach(id => mediaCache.set(id, (media && media[id]) || { signature: '', photo: '' }));
+    want.forEach((id, i) => mediaCache.set(id, got[i]));
     return applyMedia(rows);
   } catch {
     return false;
@@ -537,9 +508,9 @@ $('#btn-dates-clear').addEventListener('click', () => {
 });
 
 /* ── pages ─────────────────────────────────────────────────────────────
-   The sheet only grows, so the log is drawn one page at a time — a phone is
+   The log only grows, so it is drawn one page at a time — a phone is
    never asked to lay out hundreds of cards, and only the cards on screen ask
-   the sheet for their pictures. The page is a slice of whatever the filters
+   for their pictures. The page is a slice of whatever the filters
    already narrowed down, so changing a filter returns to page one: page
    seven of the old result means nothing against the new one. */
 let perPage = 10, page = 1;
@@ -672,11 +643,14 @@ modal.addEventListener('click', async ev => {
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-/* ── export (of what is on screen; the sheet stays the record) ─────── */
+/* ── export (the requests filed from this phone) ───────────────────── */
 $('#btn-export').addEventListener('click', () => {
   if (!rows.length) return toast('Nothing to export.', 'err');
-  const cols = ['ticket', 'date', 'time', 'timeOut', 'timeReturned', 'duration', 'name', 'department', 'category', 'priority', 'status', 'request', 'resolution', 'created'];
-  const csv = [cols.join(',')].concat(rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))).join('\r\n');
+  const cols = ['ticket', 'date', 'time', 'name', 'department', 'category', 'priority', 'status', 'request', 'resolution', 'created'];
+  const head = cols.concat(['timeline']);
+  const csv = [head.join(',')].concat(rows.map(r => cols.map(c => r[c])
+    .concat([events(r).map(([k, t]) => `${k} ${stamp(t)}`).join(' > ')])
+    .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))).join('\r\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `ksl-logbook-${isoOf(new Date())}.csv`;
@@ -686,13 +660,12 @@ $('#btn-export').addEventListener('click', () => {
 });
 
 /* ── the brand ─────────────────────────────────────────────────────────
-   The logo and the name are set on the admin page and kept in the sheet, so
-   this page just asks what to wear. A failure here is silent: the app has
+   The logo and the name are set on the admin page and kept in the database,
+   so this page just asks what to wear. A failure here is silent: the app has
    its own badge, and a missing logo must never cost anyone the form. */
 async function loadBrand() {
   try {
-    const { settings } = await callSheet({ action: 'settings' });
-    const s = settings || {};
+    const s = await KSL.getSettings();
     const badge = $('#brand-badge'), name = $('#brand-name');
     if (s.logo && badge) badge.innerHTML = `<img src="${s.logo}" alt="" />`;
     if (s.appName && name) name.textContent = s.appName;

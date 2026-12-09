@@ -37,20 +37,17 @@ tailwind.config = {
 <body class="min-h-[100dvh] bg-surface font-sans text-ink antialiased">
 
 
-<!-- The desk gate. Shown by default and taken down by the script, so a
-     broken script leaves the door shut rather than open. -->
-<div id="gate" class="fixed inset-0 z-[80] grid place-items-center bg-surface px-4">
+<!-- The sign-in gate. Shown by default and taken down by the script once a
+     staff account is signed in. The database enforces the same rule, so this
+     overlay is a courtesy, not the lock. -->
+<div id="gate" class="fixed inset-0 z-[80] grid place-items-center bg-surface px-4" style="background:rgb(var(--surface))">
   <div id="gate-card" class="glass w-full max-w-xs p-6 text-center">
     <div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-neon text-2xl">🛠</div>
     <h1 class="font-display text-lg font-semibold">IT Desk</h1>
-    <p class="mt-1 text-[13px] text-subink">Enter the desk passcode to continue.</p>
-    <form id="gate-form" class="mt-4 space-y-3">
-      <input id="gate-code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"
-             class="input text-center font-mono text-lg tracking-[.4em]" aria-label="Passcode" />
-      <p id="gate-msg" class="min-h-[1.1rem] text-[12px] font-medium" style="color:var(--c-red)"></p>
-      <button type="submit" class="btn-primary w-full !py-2.5">Unlock</button>
-    </form>
-    <a href="index.html" class="mt-4 inline-block text-[12px] text-muted underline">← Back to the log book</a>
+    <p id="gate-msg" class="mt-1 text-[13px] text-subink">Checking your sign-in…</p>
+    <button id="gate-signin" type="button" class="btn-primary mt-4 w-full !py-2.5" hidden>Sign in with Google</button>
+    <button id="gate-switch" type="button" class="chip chip-ghost mt-3" hidden>Use a different account</button>
+    <div><a href="index.html" class="mt-4 inline-block text-[12px] text-muted underline">← Back to the log book</a></div>
   </div>
 </div>
 <div class="bg-stage" aria-hidden="true">
@@ -67,8 +64,10 @@ tailwind.config = {
       <p class="truncate text-[11px] text-muted"><span id="open-count">0</span> open · <span id="clock" class="font-mono">--:--:--</span></p>
     </div>
     </div>
+    <a id="admin-link" href="admin.html" class="chip chip-ghost" hidden>Admin</a>
     <a href="index.html" class="chip chip-ghost">← App</a>
-    <button id="btn-reload" class="icon-btn" title="Reload from the sheet" aria-label="Reload">
+    <button id="btn-signout" class="chip chip-ghost" title="Sign out"><span id="who" class="hidden max-w-[10rem] truncate sm:inline"></span> Sign out</button>
+    <button id="btn-reload" class="icon-btn" title="Reload" aria-label="Reload">
       <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>
     </button>
   </div>
@@ -131,14 +130,24 @@ tailwind.config = {
 <div id="toast-wrap" class="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
   /* Load the app with a fresh URL every time. The pages are meant to be
      uncached, and a fixed ?v= number only works if it is remembered to be
-     bumped — this cannot be forgotten. */
+     bumped — this cannot be forgotten. store.js goes first: the page uses it. */
   (function () {
-    var s = document.createElement('script');
-    s.src = 'assets/js/it.js?t=' + Date.now();
-    document.body.appendChild(s);
+    var t = Date.now();
+    var a = document.createElement('script');
+    a.src = 'assets/js/store.js?t=' + t;
+    a.onload = function () {
+      var s = document.createElement('script');
+      s.src = 'assets/js/it.js?t=' + t;
+      document.body.appendChild(s);
+    };
+    document.body.appendChild(a);
   })();
 </script>
 </body>

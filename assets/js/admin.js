@@ -1,12 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
    KSL Digital Log Book — admin console
-   Edits and deletes go straight to the Google Sheet. The log book app
-   itself is read-only; this page is the only place rows can change.
+   Only admins get past the gate, and the database refuses everyone else
+   too. This is the one page where a job can be edited or deleted, the
+   staff list changed, or the app rebranded.
    ════════════════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
-
-const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzA9VCYE6btfC8hlbblRBepxCfendnU-oi8olLrE3VSbNlfnTPuTeqgd2KrCTWCZRjJTg/exec';
 
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -20,14 +19,14 @@ const STATUSES    = ['Open', 'In Progress', 'On Hold', 'Resolved'];
 const PRI_COLOR   = { Low: 'var(--c-aqua)', Medium: 'var(--c-blue)', High: 'var(--c-orange)', Critical: 'var(--c-red)' };
 const ST_CLASS    = { 'Open': 'st-open', 'In Progress': 'st-in-progress', 'On Hold': 'st-hold', 'Resolved': 'st-resolved' };
 
-let rows = [], adminKey = '';
+let rows = [], me = '';
 
 /* Drawn marks rather than emoji: they take the surrounding colour and stay
    crisp at any size, and every platform renders them identically. */
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" class="inline-block h-[14px] w-[14px] align-[-2px]"><path d="M4 13.5 9.8 19.5 20 5"/></svg>';
 const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="inline-block h-[13px] w-[13px] align-[-2px]"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.4l3.3 2"/></svg>';
 
-/** The sheet keeps the clock; this only formats what it sends back. */
+/** The IT Desk keeps the clock; this only formats it. */
 function humanDur(ms) {
   const mins = Math.max(0, Math.round(ms / 60000));
   if (mins < 1) return 'under a minute';
@@ -91,22 +90,6 @@ function timeline(r) {
 const timelineRow = r => r.startedAt
   ? `<div class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px]">${timeline(r)}</div>` : '';
 
-function timing(r) {
-  if (r.finishedAt || r.duration) {
-    const took = r.duration || humanDur(workedMs(r));
-    const span = `${esc(r.timeOut || '—')} → <b>${esc(r.timeReturned || '—')}</b>`;
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-aqua)">${TICK} ${span}${took ? ` · took <b>${esc(took)}</b>` : ''}${esc(daysLabel(r))}</span>`;
-  }
-  if (r.pausedAt) {
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-orange)">${CLOCK} on hold after <b>${esc(humanDur(workedMs(r)))}</b>${esc(daysLabel(r))}</span>`;
-  }
-  if (r.startedAt || r.timeOut) {
-    const run = r.startedAt ? ` · running <b>${esc(humanDur(workedMs(r)))}</b>` : '';
-    return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-orange)">${CLOCK} started ${esc(r.timeOut || '—')}${run}${esc(daysLabel(r))}</span>`;
-  }
-  return `<span class="inline-flex items-center gap-1 text-[11px]" style="color:var(--c-yellow)">${CLOCK} waiting for IT to start</span>`;
-}
-
 /* ── toast ─────────────────────────────────────────────────────────── */
 function toast(msg, kind = 'ok', ms = 3200) {
   const el = document.createElement('div');
@@ -116,50 +99,51 @@ function toast(msg, kind = 'ok', ms = 3200) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 240); }, ms);
 }
 
-/* ── sheet calls ───────────────────────────────────────────────────── */
-async function call(payload, retried) {
-  const res = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(Object.assign({ key: adminKey }, payload)),
-    redirect: 'follow'
-  });
-  const text = await res.text();
-  let data; try { data = JSON.parse(text); } catch { throw new Error('Unexpected reply from Apps Script'); }
-
-  // No key is configured by default. If one ever is, ask for it at the
-  // moment it is needed rather than gating the whole page up front.
-  if (!data.ok && /admin key/i.test(data.error || '') && !retried) {
-    const entered = prompt('This sheet is protected. Enter the admin key:', adminKey || '');
-    if (entered === null) throw new Error('Cancelled');
-    adminKey = entered.trim();               // kept in memory only, never stored
-    return call(payload, true);
-  }
-
-  if (!data.ok) throw new Error(data.error || 'Rejected');
-  return data;
-}
-
-/* ── load + render ─────────────────────────────────────────────────── */
-async function load() {
+/* ── load + render ─────────────────────────────────────────────────────
+   Live: every open job, plus everything filed in the chosen period. */
+let stopWatch = null;
+function load() {
+  if (stopWatch) stopWatch();
+  const days = +$('#f-period').value;
   $('#state').textContent = 'Loading…';
-  try {
-    const data = await call({ action: 'list', lite: true });
-    rows = (data.rows || []).slice().reverse();          // newest first
+  stopWatch = KSL.watchJobs(days, list => {
+    rows = list;
     $('#count').textContent = rows.length;
-    $('#state').textContent = `Loaded ${rows.length} rows`;
+    $('#s-total-foot').textContent = days ? `last ${days} days + open jobs` : 'all time';
+    $('#state').textContent = `${rows.length} jobs`;
     const keep = $('#f-dept').value;
     const depts = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
     $('#f-dept').innerHTML = '<option value="">All departments</option>' +
       depts.map(d => `<option${d === keep ? ' selected' : ''}>${esc(d)}</option>`).join('');
     render();
     renderStats();
-  } catch (err) {
+  }, err => {
     $('#state').textContent = '';
-    toast('Load failed: ' + err.message, 'err', 5000);
-  }
+    toast('Load failed: ' + KSL.why(err), 'err', 6000);
+  });
 }
+$('#f-period').addEventListener('change', () => { page = 1; load(); });
 
+/* ── export ────────────────────────────────────────────────────────────
+   What the filters show, as a CSV that opens in Excel. The pictures stay
+   in the database; the timeline is written out in words. */
+$('#btn-export').addEventListener('click', () => {
+  const list = visible();
+  if (!list.length) return toast('Nothing to export.', 'err');
+  const cols = ['ticket', 'date', 'time', 'name', 'department', 'category', 'priority', 'status',
+                'request', 'resolution', 'startedAt', 'finishedAt', 'duration', 'created'];
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const fmt = (c, v) => /At$/.test(c) && v ? stamp(v) : v;
+  const csv = [cols.concat(['timeline']).join(',')].concat(list.map(r =>
+    cols.map(c => cell(fmt(c, r[c])))
+      .concat([cell(events(r).map(([k, t]) => `${k} ${stamp(t)}`).join(' > '))]).join(','))).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `ksl-logbook-${isoOf(new Date())}.csv`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Exported ${list.length} jobs.`);
+});
 
 /* ── images on demand ──────────────────────────────────────────────────
    The listing arrives without pictures so a refresh stays small, and the
@@ -184,9 +168,9 @@ async function fetchMedia(ids) {
   if (!want.length) return false;
   want.forEach(id => inFlight.add(id));
   try {
-    const { media } = await call({ action: 'media', ids: want });
+    const got = await Promise.all(want.map(id => KSL.getMedia(id).catch(() => ({ signature: '', photo: '' }))));
     // Cache the misses too, so a row without pictures is never asked for twice.
-    want.forEach(id => mediaCache.set(id, (media && media[id]) || { signature: '', photo: '' }));
+    want.forEach((id, i) => mediaCache.set(id, got[i]));
     return applyMedia(rows);
   } catch {
     return false;
@@ -207,7 +191,7 @@ function hydrateVisible(list) {
 /* ── dashboard ─────────────────────────────────────────────────────────
    One series per chart, so no legend is needed except on the status stack,
    where the segments are value-labelled as well. Numbers come from the
-   sheet, so every admin sees the same figures. */
+   database, so every admin sees the same figures. */
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const ST_COLOR = { 'Open': 'var(--c-yellow)', 'In Progress': 'var(--c-blue)', 'On Hold': 'var(--c-orange)', 'Resolved': 'var(--c-aqua)' };
@@ -269,9 +253,9 @@ function renderStats() {
 }
 
 /* ── pages ─────────────────────────────────────────────────────────────
-   The sheet only grows, so the list is drawn one page at a time — the
+   The log only grows, so the list is drawn one page at a time — the
    browser is never asked to lay out hundreds of cards, and only the cards
-   on screen ask the sheet for their pictures. The page is a slice of
+   on screen ask for their pictures. The page is a slice of
    whatever the filters already narrowed down, so changing a filter returns
    to page one: page seven of the old result means nothing against the new. */
 let perPage = 10, page = 1;
@@ -345,13 +329,13 @@ $('#btn-today').addEventListener('click', () => {
 $('#btn-dates-clear').addEventListener('click', () => {
   $('#f-from').value = ''; $('#f-to').value = ''; page = 1; render();
 });
-$('#btn-reload').addEventListener('click', load);
+$('#btn-reload').addEventListener('click', () => load());
 
 /* ── how the app looks ─────────────────────────────────────────────────
-   The logo and the name are kept in the sheet, not in the code, so the app
+   The logo and the name are kept in the database, not in the code, so the app
    can be rebranded from this page without a redeploy. This is the only page
    that writes them; every other page just reads. */
-const LOGO_LIMIT = 44000;                  // the cell holds 45,000; leave room
+const LOGO_LIMIT = 44000;                  // small enough to load fast on every page
 let brand = { logo: '', appName: '', logoPos: 'left' };
 
 /** A logo small enough for a cell. PNG first, so a cut-out stays cut out. */
@@ -386,13 +370,8 @@ function paintPanel() {
 }
 
 async function loadBrand() {
-  try {
-    const { settings } = await call({ action: 'settings' });
-    brand = Object.assign({ logo: '', appName: '', logoPos: 'left' }, settings || {});
-    paintBrand(brand); paintPanel();
-  } catch (ignore) {
-    /* the app has its own badge to fall back on */
-  }
+  brand = await KSL.getSettings();          // falls back to the app's own badge
+  paintBrand(brand); paintPanel();
 }
 
 $('#logo-input').addEventListener('change', e => {
@@ -423,17 +402,13 @@ $('#brand-save').addEventListener('click', async () => {
   const btn = $('#brand-save');
   btn.disabled = true; $('#brand-state').textContent = 'Saving…';
   try {
-    const { settings } = await call({
-      action: 'saveSettings',
-      settings: { logo: brand.logo, appName: $('#set-name').value.trim(), logoPos: brand.logoPos || 'left' }
-    });
-    brand = Object.assign({ logo: '', appName: '', logoPos: 'left' }, settings || {});
+    brand = await KSL.saveSettings({ logo: brand.logo, appName: $('#set-name').value.trim(), logoPos: brand.logoPos || 'left' });
     paintBrand(brand); paintPanel();
     $('#brand-state').textContent = 'Saved';
     toast('Appearance saved.');
   } catch (err) {
     $('#brand-state').textContent = '';
-    toast('Could not save: ' + err.message, 'err', 5000);
+    toast('Could not save: ' + KSL.why(err), 'err', 5000);
   } finally {
     btn.disabled = false;
     setTimeout(() => { $('#brand-state').textContent = ''; }, 2500);
@@ -462,8 +437,7 @@ function fbMessaging() {
        with the admin page left open would never ring. */
     messaging.onMessage(async p => {
       const n = p.notification || {};
-      toast(n.title || 'New request', 'ok', 5000);
-      load();
+      toast(n.title || 'New request', 'ok', 5000);   // the list updates by itself
       try {
         const reg = await pushReg();
         if (reg && Notification.permission === 'granted') {
@@ -517,7 +491,7 @@ function paintPush(blocker) {
 }
 
 async function loadPush() {
-  try { push = await call({ action: 'notify' }); } catch (ignore) { /* an older script: shown as not set up */ }
+  try { push = await KSL.callScript({ action: 'notify' }); } catch (ignore) { /* an older script: shown as not set up */ }
   let blocker;
   try { blocker = await pushBlocker(); } catch (err) { blocker = 'This browser cannot receive push alerts.'; }
   if (!blocker && push.configured && Notification.permission === 'granted') {
@@ -525,7 +499,7 @@ async function loadPush() {
       const reg = await pushReg();
       if (reg) {
         myToken = await tokenFor(reg);
-        push = await call({ action: 'saveToken', token: myToken, click: pageUrl() });
+        push = await KSL.callScript({ action: 'saveToken', token: myToken, click: pageUrl() });
       }
     } catch (ignore) { /* shown as off; turning it on again will say why */ }
   }
@@ -540,7 +514,7 @@ $('#push-on').addEventListener('click', async () => {
     if (await Notification.requestPermission() !== 'granted') throw new Error('Alerts were not allowed');
     const reg = await navigator.serviceWorker.register(PUSH_SW);
     myToken = await tokenFor(reg);
-    push = await call({ action: 'saveToken', token: myToken, click: pageUrl() });
+    push = await KSL.callScript({ action: 'saveToken', token: myToken, click: pageUrl() });
     toast('Alerts on for this phone. Press Send test to try it.');
   } catch (err) {
     myToken = '';
@@ -559,7 +533,7 @@ $('#push-off').addEventListener('click', async () => {
   const btn = $('#push-off');
   btn.disabled = true; $('#push-state').textContent = 'Turning off…';
   try {
-    push = await call({ action: 'dropToken', token: myToken });
+    push = await KSL.callScript({ action: 'dropToken', token: myToken });
     try { await fbMessaging().deleteToken(); } catch (ignore) {}
     const reg = await pushReg();
     if (reg) await reg.unregister();
@@ -577,7 +551,7 @@ $('#push-test').addEventListener('click', async () => {
   const btn = $('#push-test');
   btn.disabled = true; $('#push-state').textContent = 'Sending…';
   try {
-    const d = await call({ action: 'testNotify' });
+    const d = await KSL.callScript({ action: 'testNotify' });
     $('#push-state').textContent = `Sent to ${d.sent}` + (d.failed ? `, ${d.failed} unreachable` : '');
     toast('Test sent — check the phone.');
   } catch (err) {
@@ -612,17 +586,17 @@ $('#list').addEventListener('click', async e => {
   const row = rows.find(r => r.id === b.dataset.id); if (!row) return;
   if (b.dataset.act === 'edit') return openEdit(row);
 
-  if (!confirm(`Delete ${row.ticket} — ${row.name}?\n\nThis removes the row from the Google Sheet for everyone. It cannot be undone.`)) return;
+  if (!confirm(`Delete ${row.ticket} — ${row.name}?\n\nThis removes the job, its signature and photo for everyone. It cannot be undone.`)) return;
   b.disabled = true;
   try {
-    await call({ action: 'delete', id: row.id });
+    await KSL.deleteJob(row.id);
     rows = rows.filter(r => r.id !== row.id);
     $('#count').textContent = rows.length;
     render();
     toast(`Deleted ${row.ticket}`);
   } catch (err) {
     b.disabled = false;
-    toast('Delete failed: ' + err.message, 'err', 5000);
+    toast('Delete failed: ' + KSL.why(err), 'err', 5000);
   }
 });
 
@@ -669,7 +643,7 @@ async function openEdit(r) {
       <p class="text-[11px] text-muted">Signature, photo and the job clock are kept as they are — an edit never rewrites them. Times are stamped on the <a href="it.html" class="text-neon underline">IT Desk</a>.</p>
 
       <div class="flex gap-2 pt-1">
-        <button type="submit" class="btn-primary flex-1 !py-2.5">Save to sheet</button>
+        <button type="submit" class="btn-primary flex-1 !py-2.5">Save</button>
         <button type="button" data-act="close" class="btn-ghost !py-2.5">Cancel</button>
       </div>
     </form>`;
@@ -690,14 +664,14 @@ async function openEdit(r) {
 
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
-      // send the whole row back, minus the images: the script keeps those
-      await call({ action: 'update', entry: Object.assign({}, r, patch, { signature: '', photo: '' }) });
+      // only the fields on this form; the pictures and the clock are untouched
+      await KSL.updateJob(r.id, patch);
       Object.assign(r, patch);
       render(); closeModal();
       toast(`Saved ${r.ticket}`);
     } catch (err) {
-      btn.disabled = false; btn.textContent = 'Save to sheet';
-      toast('Save failed: ' + err.message, 'err', 5000);
+      btn.disabled = false; btn.textContent = 'Save';
+      toast('Save failed: ' + KSL.why(err), 'err', 5000);
     }
   });
 }
@@ -709,31 +683,61 @@ $('#modal').addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 
-/* ── live updates ──────────────────────────────────────────────────────
-   Apps Script cannot push, so this polls — but only a tiny revision marker,
-   and only while the tab is on screen. The full list is fetched just when
-   that marker moves, which keeps the script's daily quota intact. A slower
-   full refresh also runs, to catch edits typed straight into the sheet. */
-let rev = null, polling = false;
+/* ── staff access ──────────────────────────────────────────────────────
+   The list of Google accounts the database lets in. An admin cannot take
+   themselves off it here, so the page can never lock out its last admin. */
+let staff = { admins: [], it: [] };
 
-async function pollRev() {
-  if (polling || document.hidden) return;
-  polling = true;
-  try {
-    const d = await call({ action: 'rev' });
-    if (rev === null) rev = d.rev;
-    else if (d.rev !== rev) { rev = d.rev; await load(); }
-  } catch (ignore) {
-    /* a failed poll is not worth telling anyone about */
-  } finally { polling = false; }
+function paintStaff() {
+  const line = (email, role) => `
+    <div class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2">
+      <span class="min-w-0 flex-1 truncate font-mono text-[12.5px]">${esc(email)}</span>
+      <span class="chip !py-0.5 !px-2 !text-[11px]">${role === 'admins' ? 'Admin' : 'IT staff'}</span>
+      ${email === me ? '<span class="text-[11px] text-muted">you</span>'
+        : `<button class="chip chip-danger !py-0.5 !px-2 !text-[11px]" data-staff-del="${esc(email)}">Remove</button>`}
+    </div>`;
+  $('#staff-list').innerHTML = staff.admins.map(e => line(e, 'admins')).join('') +
+    staff.it.filter(e => !staff.admins.includes(e)).map(e => line(e, 'it')).join('');
 }
 
-setInterval(pollRev, 15000);
-setInterval(() => { if (!document.hidden) load(); }, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pollRev(); });
+async function loadStaff() {
+  try { staff = await KSL.getStaff(); paintStaff(); }
+  catch (err) { $('#staff-list').textContent = 'Could not load the staff list: ' + KSL.why(err); }
+}
+
+async function writeStaff(next, done) {
+  try { await KSL.saveStaff(next); staff = await KSL.getStaff(); paintStaff(); toast(done); }
+  catch (err) { toast('Could not save the staff list: ' + KSL.why(err), 'err', 6000); }
+}
+
+$('#staff-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('#staff-email').value.trim().toLowerCase();
+  const role = $('#staff-role').value;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('That does not look like an email address.', 'err');
+  if (email === me && role !== 'admins') return toast('You cannot take away your own admin access.', 'err');
+  const next = { admins: staff.admins.filter(x => x !== email), it: staff.it.filter(x => x !== email) };
+  next[role].push(email);
+  await writeStaff(next, `${email} added as ${role === 'admins' ? 'admin' : 'IT staff'}.`);
+  $('#staff-email').value = '';
+});
+
+$('#staff-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-staff-del]'); if (!b) return;
+  const email = b.dataset.staffDel;
+  if (!confirm(`Remove ${email}? They lose access to the IT Desk at once.`)) return;
+  await writeStaff({ admins: staff.admins.filter(x => x !== email), it: staff.it.filter(x => x !== email) }, `${email} removed.`);
+});
+
+$('#btn-signout').addEventListener('click', () => { if (confirm('Sign out of Admin on this phone?')) KSL.signOut(); });
 
 /* ── boot ──────────────────────────────────────────────────────────── */
-loadBrand();
-loadPush();
-load();
+KSL.gate('admin', user => {
+  me = user.email.toLowerCase();
+  $('#who').textContent = user.email;
+  loadBrand();
+  loadStaff();
+  loadPush();
+  load();
+});
 })();

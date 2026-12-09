@@ -1,13 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
    KSL Digital Log Book — IT Desk
-   The work queue. A task starts when the request is filed and stops when
-   someone here presses Finish; the sheet keeps the clock, so the elapsed
-   time is the same on every screen.
+   The work queue. Only signed-in IT staff get past the gate, and the
+   database itself refuses everyone else, so this page holds no secret.
+   Changes arrive live: a job filed on any phone appears here at once.
    ════════════════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
-
-const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzA9VCYE6btfC8hlbblRBepxCfendnU-oi8olLrE3VSbNlfnTPuTeqgd2KrCTWCZRjJTg/exec';
 
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -23,14 +21,7 @@ const PRI_COLOR = { Low: 'var(--c-aqua)', Medium: 'var(--c-blue)', High: 'var(--
 const PRI_RANK  = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 
 let rows = [], tab = 'wait';
-
-/* The desk asks for a code before it shows the queue. This is a latch, not a
-   lock: the code travels inside the page, so anyone who reads the source can
-   read it. It keeps the desk out of the way of people with no business in it —
-   anything stronger has to be checked by the sheet, not by this script. */
-const PASSCODE = '794';
-const GATE_KEY = 'ksl-it-desk';          // remembered for this tab only
-let unlocked = false;
+const DAYS = 30;                         // finished jobs shown: the last month
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -139,45 +130,30 @@ function celebrate() {
   })();
 }
 
-/* ── the sheet ─────────────────────────────────────────────────────── */
-async function call(payload) {
-  const res = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-    cache: 'no-store',
-    redirect: 'follow'
-  });
-  const text = await res.text();
-  let data; try { data = JSON.parse(text); } catch { throw new Error('Unexpected reply from the sheet'); }
-  if (!data.ok) throw new Error(data.error || 'Rejected by the sheet');
-  return data;
-}
-
-let loading = false;
-async function load(loud) {
-  if (!unlocked || loading) return;    // nothing is fetched before the code is in
-  loading = true;
+/* ── live queue ────────────────────────────────────────────────────── */
+let stopWatch = null, firstLoad = true;
+function load(loud) {
+  if (stopWatch) stopWatch();
   $('#state').textContent = 'Loading…';
   $('#btn-reload svg').classList.add('spin');
-  try {
-    const data = await call({ action: 'list', lite: true });
-    rows = (data.rows || []).slice().reverse();
+  stopWatch = KSL.watchJobs(DAYS, list => {
+    rows = list;
     const keep = $('#f-dept').value;
     const depts = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
     $('#f-dept').innerHTML = '<option value="">All departments</option>' +
       depts.map(d => `<option${d === keep ? ' selected' : ''}>${esc(d)}</option>`).join('');
-    $('#state').textContent = `Loaded ${rows.length}`;
+    $('#state').textContent = `Open jobs + last ${DAYS} days · ${rows.length}`;
+    $('#btn-reload svg').classList.remove('spin');
     render(); renderStats();
-    if (loud) toast(`Loaded ${rows.length} entries.`);
-  } catch (err) {
+    if (loud && firstLoad) toast(`Loaded ${rows.length} jobs.`);
+    firstLoad = false;
+  }, err => {
     $('#state').textContent = '';
-    toast('Cannot reach the sheet: ' + err.message, 'err', 5000);
-  } finally {
-    loading = false; $('#btn-reload svg').classList.remove('spin');
-  }
+    $('#btn-reload svg').classList.remove('spin');
+    toast('Cannot load the queue: ' + KSL.why(err), 'err', 6000);
+  });
 }
-$('#btn-reload').addEventListener('click', () => load(true));
+$('#btn-reload').addEventListener('click', () => { firstLoad = true; load(true); });
 
 /* ── stats ─────────────────────────────────────────────────────────── */
 function renderStats() {
@@ -226,9 +202,9 @@ async function fetchMedia(ids) {
   if (!want.length) return false;
   want.forEach(id => inFlight.add(id));
   try {
-    const { media } = await call({ action: 'media', ids: want });
+    const got = await Promise.all(want.map(id => KSL.getMedia(id).catch(() => ({ signature: '', photo: '' }))));
     // Cache the misses too, so a row without pictures is never asked for twice.
-    want.forEach(id => mediaCache.set(id, (media && media[id]) || { signature: '', photo: '' }));
+    want.forEach((id, i) => mediaCache.set(id, got[i]));
     return applyMedia(rows);
   } catch {
     return false;
@@ -249,7 +225,7 @@ function hydrateVisible(list) {
 /* ── pages ─────────────────────────────────────────────────────────────
    The queue only grows, so it is drawn one page at a time — a phone is
    never asked to lay out hundreds of cards, and only the cards on screen
-   ask the sheet for their pictures. The page is a slice of whatever the
+   ask for their pictures. The page is a slice of whatever the
    filters already narrowed down, so changing a filter returns to page one:
    page seven of the old result means nothing against the new one. */
 let perPage = 10, page = 1;
@@ -394,15 +370,15 @@ $('#list').addEventListener('click', async e => {
   if (b.dataset.act === 'start') {
     b.disabled = true; b.textContent = 'Starting…';
     try {
-      const res = await call({ action: 'start', id: r.id });
-      Object.assign(r, { status: 'In Progress', timeOut: res.timeOut, startedAt: res.startedAt });
-      buzz(); toast(`${r.ticket} started at ${res.timeOut}`);
+      const res = await KSL.start(r.id);
+      Object.assign(r, res);
+      buzz(); toast(`${r.ticket} started ${stamp(res.startedAt)}`);
       tab = 'run'; page = 1;
       $$('#tab-group button').forEach(x => x.classList.toggle('is-on', x.dataset.tab === 'run'));
       render(); renderStats();
     } catch (err) {
       b.disabled = false; b.innerHTML = 'Start ' + PLAY;
-      toast('Could not start: ' + err.message, 'err', 5000);
+      toast('Could not start: ' + KSL.why(err), 'err', 5000);
     }
     return;
   }
@@ -413,14 +389,14 @@ $('#list').addEventListener('click', async e => {
     const holding = b.dataset.act === 'pause';
     b.disabled = true; b.textContent = holding ? 'Holding…' : 'Resuming…';
     try {
-      const res = await call({ action: b.dataset.act, id: r.id });
-      Object.assign(r, { status: res.status, pausedAt: res.pausedAt, heldMs: res.heldMs, holds: res.holds || r.holds });
+      const res = await (holding ? KSL.pause(r.id) : KSL.resume(r.id));
+      Object.assign(r, res, { holds: res.holds.map(h => [h.p, h.r, h.f]) });
       buzz();
-      toast(holding ? `${r.ticket} is on hold — the clock is stopped.` : `${r.ticket} is running again.`);
+      toast(holding ? `${r.ticket} paused ${stamp(res.pausedAt)}` : `${r.ticket} resumed ${stamp(new Date())}`);
       render(); renderStats();
     } catch (err) {
       b.disabled = false; b.innerHTML = holding ? 'Hold ' + PAUSE : 'Resume ' + PLAY;
-      toast('Could not change that: ' + err.message, 'err', 5000);
+      toast('Could not change that: ' + KSL.why(err), 'err', 5000);
     }
     return;
   }
@@ -431,91 +407,39 @@ $('#list').addEventListener('click', async e => {
 
   b.disabled = true; b.textContent = 'Finishing…';
   try {
-    const res = await call({ action: 'finish', id: r.id, note: note });
-    Object.assign(r, {
-      status: 'Resolved', timeReturned: res.timeReturned,
-      duration: res.duration, finishedAt: res.finishedAt,
-      resolution: res.resolution || note,
-      pausedAt: '', heldMs: res.heldMs, holds: res.holds || r.holds
-    });
+    const res = await KSL.finish(r.id, note);
+    Object.assign(r, res, { holds: res.holds.map(h => [h.p, h.r, h.f]) });
     buzz([18, 40, 18]); celebrate();
     toast(`${r.ticket} finished ${stamp(res.finishedAt)}`);
     render(); renderStats();
   } catch (err) {
     b.disabled = false; b.innerHTML = 'Finish ' + TICK;
-    toast('Could not finish: ' + err.message, 'err', 5000);
+    toast('Could not finish: ' + KSL.why(err), 'err', 5000);
   }
 });
 
 
-/* ── live updates ──────────────────────────────────────────────────────
-   Apps Script cannot push, so this polls — but only a tiny revision marker,
-   and only while the tab is on screen. The full list is fetched just when
-   that marker moves, which keeps the script's daily quota intact. A slower
-   full refresh also runs, to catch edits typed straight into the sheet. */
-let rev = null, polling = false;
-
-async function pollRev() {
-  if (!unlocked || polling || document.hidden) return;
-  polling = true;
-  try {
-    const d = await call({ action: 'rev' });
-    if (rev === null) rev = d.rev;
-    else if (d.rev !== rev) { rev = d.rev; await load(); }
-  } catch (ignore) {
-    /* a failed poll is not worth telling anyone about */
-  } finally { polling = false; }
-}
-
-setInterval(pollRev, 7000);
-setInterval(() => { if (!document.hidden) load(); }, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pollRev(); });
-
-/* ── the gate ──────────────────────────────────────────────────────── */
-function unlock() {
-  unlocked = true;
-  try { sessionStorage.setItem(GATE_KEY, '1'); } catch (ignore) {}
-  const g = $('#gate'); if (g) g.remove();
-  loadBrand();
-  load();
-}
-
-/* The logo and the name are set on the admin page and kept in the sheet.
-   Asked for only once the code is in, so a locked desk still touches nothing. */
+/* ── the gate ──────────────────────────────────────────────────────────
+   Google sign-in, remembered on this phone. store.js keeps the overlay up
+   until the account is on the staff list. */
 async function loadBrand() {
-  try {
-    const { settings } = await call({ action: 'settings' });
-    const s = settings || {};
-    const badge = $('#brand-badge'), name = $('#brand-name');
-    if (s.logo && badge) badge.innerHTML = `<img src="${s.logo}" alt="" />`;
-    if (s.appName && name) name.textContent = s.appName;
-    const row = $('#brand') && $('#brand').parentElement;
-    if (row) row.classList.toggle('brand-center', s.logoPos === 'center');
-  } catch (ignore) {}
+  const s = await KSL.getSettings();
+  const badge = $('#brand-badge'), name = $('#brand-name');
+  if (s.logo && badge) badge.innerHTML = `<img src="${s.logo}" alt="" />`;
+  if (s.appName && name) name.textContent = s.appName;
+  const row = $('#brand') && $('#brand').parentElement;
+  if (row) row.classList.toggle('brand-center', s.logoPos === 'center');
 }
 
-/* Asking again on every refresh would be unusable on a desk that reloads all
-   day, so the answer is kept for the tab and goes when the tab is closed. */
-function openGate() {
-  let remembered = false;
-  try { remembered = sessionStorage.getItem(GATE_KEY) === '1'; } catch (ignore) {}
-  if (remembered) return unlock();
-
-  const card = $('#gate-card'), input = $('#gate-code');
-  input.focus();
-  $('#gate-form').addEventListener('submit', e => {
-    e.preventDefault();
-    if (input.value.trim() === PASSCODE) return unlock();
-    input.value = '';
-    $('#gate-msg').textContent = 'That code is not right.';
-    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-    buzz([30, 40, 30]);
-    input.focus();
-  });
-}
+$('#btn-signout').addEventListener('click', () => { if (confirm('Sign out of the IT Desk on this phone?')) KSL.signOut(); });
 
 /* ── boot ──────────────────────────────────────────────────────────── */
 if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
 setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString(); }, 1000);
-openGate();
+KSL.gate('it', (user, role) => {
+  $('#who').textContent = user.email;
+  $('#admin-link').hidden = role !== 'admin';
+  loadBrand();
+  load();
+});
 })();

@@ -1,0 +1,117 @@
+rules_version = '2';
+
+// KSL Digital Log Book — who may do what.
+// Paste this whole file into Firebase console → Firestore Database → Rules,
+// then press Publish. The app cannot get round these: they run on Google's
+// side, on every read and write.
+//
+//   Anyone with the link   files a job, and reads back a job by its id for
+//                          60 days (that is how a phone shows "my jobs")
+//   IT staff (signed in)   sees every job; Start / Hold / Resume / Finish
+//   Admins (signed in)     everything IT can, plus edit, delete, the logo,
+//                          and the staff list
+//
+// The staff list is the document config/staff:
+//   { admins: ["you@gmail.com"], it: ["tech1@gmail.com", ...] }
+// Emails are kept in lower case. Edit it from the Admin page.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() { return request.auth.token.email.lower(); }
+    function staff() { return get(/databases/$(database)/documents/config/staff).data; }
+    function isAdmin() { return signedIn() && email() in staff().admins; }
+    function isIT() { return signedIn() && (email() in staff().it || email() in staff().admins); }
+
+    // filed within the last 60 days
+    function recent() {
+      return resource.data.createdAt > request.time - duration.value(60, 'd');
+    }
+
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // A new job, exactly as the form files it: still Open, no clock yet,
+    // stamped with the server's time.
+    function validNewJob(d) {
+      return d.keys().hasOnly(['ticket', 'date', 'time', 'name', 'department', 'category',
+                               'priority', 'request', 'status', 'hasSignature', 'hasPhoto',
+                               'device', 'created', 'createdAt'])
+        && d.status == 'Open'
+        && d.createdAt == request.time
+        && d.ticket is string && d.ticket.matches('LOG-[0-9]{8}-[0-9]{3,}')
+        && str(d.date, 10) && str(d.time, 5)
+        && str(d.name, 120) && d.name.size() > 0
+        && str(d.department, 80) && d.department.size() > 0
+        && str(d.category, 40)
+        && d.priority in ['Low', 'Medium', 'High', 'Critical']
+        && str(d.request, 4000) && d.request.size() > 0
+        && d.hasSignature is bool && d.hasPhoto is bool
+        && str(d.device, 120) && str(d.created, 40);
+    }
+
+    // The fields the work clock moves. IT may change these and nothing else.
+    function clockOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'status', 'startedAt', 'timeOut', 'pausedAt', 'heldMs', 'holds',
+        'finishedAt', 'timeReturned', 'duration', 'resolution'
+      ]);
+    }
+
+    match /jobs/{id} {
+      allow get: if isIT() || recent();
+      allow list: if isIT();
+      allow create: if validNewJob(request.resource.data);
+      allow update: if isAdmin() || (isIT() && clockOnly());
+      allow delete: if isAdmin();
+    }
+
+    // The signature and photo of a job. Written once, in the same step that
+    // files the job; read by id like the job itself.
+    match /media/{id} {
+      allow get: if isIT() || recent();
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['signature', 'photo', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && str(request.resource.data.signature, 300000)
+        && str(request.resource.data.photo, 300000)
+        && !exists(/databases/$(database)/documents/jobs/$(id))
+        && existsAfter(/databases/$(database)/documents/jobs/$(id));
+      allow update, delete: if isAdmin();
+    }
+
+    // Ticket numbers: one counter per day, and it only ever goes up by one.
+    match /counters/{day} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n'])
+        && request.resource.data.n == resource.data.n + 1;
+      allow delete: if isAdmin();
+    }
+
+    // The logo and name in the header: everyone reads, admins write.
+    match /config/settings {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+
+    // The staff list: staff read it, admins write it, and it can never be
+    // left with no admin at all.
+    match /config/staff {
+      allow get: if signedIn()
+        && (email() in resource.data.admins || email() in resource.data.it);
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['admins', 'it'])
+        && request.resource.data.admins is list && request.resource.data.admins.size() > 0
+        && request.resource.data.it is list;
+    }
+
+    // Anything else: no.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
