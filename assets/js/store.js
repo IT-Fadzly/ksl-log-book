@@ -22,7 +22,7 @@
 'use strict';
 
 /* The Apps Script web app. It only sends push alerts now. */
-const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbzA9VCYE6btfC8hlbblRBepxCfendnU-oi8olLrE3VSbNlfnTPuTeqgd2KrCTWCZRjJTg/exec';
+const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbxPV4MGVgnW8637PxZqOxkA14TJKuD3UFisIgZqHxqwZAdLOojmzTNtIVF7cBPaW3VRsA/exec';
 
 if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
 const db = firebase.firestore();
