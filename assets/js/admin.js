@@ -174,38 +174,42 @@ $('#btn-export').addEventListener('click', () => {
 const mediaCache = new Map();
 const inFlight = new Set();
 
+/* Keyed by id, plus a mark once IT adds a picture at Finish, so a job seen
+   before it was finished is fetched again afterwards. */
+const mkey = r => r.id + (r.hasFixPhoto ? '|f' : '');
+
 /** Put any pictures we already hold back onto the freshly loaded rows. */
 function applyMedia(list) {
   let any = false;
   list.forEach(r => {
-    const m = mediaCache.get(r.id);
-    if (m && (m.signature || m.photo) && !r.signature && !r.photo) { Object.assign(r, m); any = true; }
+    const m = mediaCache.get(mkey(r));
+    if (m && KSL.needsMedia(r) && (m.signature || m.photo || m.fixPhoto)) { Object.assign(r, m); any = true; }
   });
   return any;
 }
 
 async function fetchMedia(ids) {
-  const want = ids.filter(id => id && !mediaCache.has(id) && !inFlight.has(id)).slice(0, 20);
+  const want = ids.map(id => rows.find(r => r.id === id))
+    .filter(r => r && !mediaCache.has(mkey(r)) && !inFlight.has(mkey(r))).slice(0, 20);
   if (!want.length) return false;
-  want.forEach(id => inFlight.add(id));
+  const keys = want.map(mkey);
+  keys.forEach(k => inFlight.add(k));
   try {
-    const got = await Promise.all(want.map(id => KSL.getMedia(id).catch(() => ({ signature: '', photo: '' }))));
+    const got = await Promise.all(want.map(r => KSL.getMedia(r.id, r).catch(() => ({ signature: '', photo: '', fixPhoto: '' }))));
     // Cache the misses too, so a row without pictures is never asked for twice.
-    want.forEach((id, i) => mediaCache.set(id, got[i]));
+    keys.forEach((k, i) => mediaCache.set(k, got[i]));
     return applyMedia(rows);
   } catch {
     return false;
   } finally {
-    want.forEach(id => inFlight.delete(id));
+    keys.forEach(k => inFlight.delete(k));
   }
 }
 
 /** Fill in the pictures for the rows on screen, then repaint once. */
 function hydrateVisible(list) {
   applyMedia(list);
-  const ids = list
-    .filter(r => (r.hasSignature || r.hasPhoto) && !r.signature && !r.photo)
-    .map(r => r.id);
+  const ids = list.filter(KSL.needsMedia).map(r => r.id);
   if (ids.length) fetchMedia(ids).then(got => { if (got) render(); });
 }
 
@@ -445,7 +449,7 @@ $('#list').addEventListener('click', async e => {
   const row = rows.find(r => r.id === b.dataset.id); if (!row) return;
   if (b.dataset.act === 'edit') return openEdit(row);
 
-  if (!confirm(`Delete ${row.ticket} — ${row.name}?\n\nThis removes the job, its signature and photo for everyone. It cannot be undone.`)) return;
+  if (!confirm(`Delete ${row.ticket} — ${row.name}?\n\nThis removes the job, its signature and photos for everyone. It cannot be undone.`)) return;
   b.disabled = true;
   try {
     await KSL.deleteJob(row.id);
@@ -467,7 +471,7 @@ const opts = (arr, val) => {
 };
 
 async function openEdit(r) {
-  if ((r.hasSignature || r.hasPhoto) && !r.signature && !r.photo) {
+  if (KSL.needsMedia(r)) {
     await fetchMedia([r.id]);
     applyMedia([r]);
   }
@@ -498,6 +502,7 @@ async function openEdit(r) {
       <label class="fl block"><textarea name="resolution" rows="3" maxlength="2000" placeholder=" " class="input peer">${esc(r.resolution || '')}</textarea><span class="fl-label">Resolution — what IT did</span></label>
 
       ${r.photo ? `<div><p class="mb-1 text-[11px] uppercase tracking-wider text-muted">Photo</p><img src="${r.photo}" alt="" class="w-full rounded-xl border border-line" /></div>` : ''}
+      ${r.fixPhoto ? `<div><p class="mb-1 text-[11px] uppercase tracking-wider text-muted">Picture from IT</p><img src="${r.fixPhoto}" alt="" class="w-full rounded-xl border border-line" /></div>` : ''}
       ${r.signature ? `<div><p class="mb-1 text-[11px] uppercase tracking-wider text-muted">Signature</p><img src="${r.signature}" alt="" class="w-full rounded-xl border border-line bg-white" /></div>` : ''}
       <p class="text-[11px] text-muted">Signature, photo and the job clock are kept as they are — an edit never rewrites them. Times are stamped on the <a href="it.html" class="text-neon underline">IT Desk</a>.</p>
 

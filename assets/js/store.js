@@ -6,6 +6,7 @@
    Firestore holds:
      jobs/{id}        one request: who, what, and the work clock
      media/{id}       its signature and photo, fetched only when shown
+     fixes/{id}       the picture IT added when finishing, if any
      counters/{day}   the last ticket number handed out that day
      config/settings  the logo and name in the header
      config/staff     { admins: [emails], it: [emails] }
@@ -60,14 +61,15 @@ function rowOf(doc) {
     ticket: d.ticket || '', date: d.date || '', time: d.time || '',
     name: d.name || '', department: d.department || '', category: d.category || '',
     priority: d.priority || 'Medium', request: d.request || '', status: d.status || 'Open',
-    hasSignature: !!d.hasSignature, hasPhoto: !!d.hasPhoto, device: d.device || '',
+    hasSignature: !!d.hasSignature, hasPhoto: !!d.hasPhoto, hasFixPhoto: !!d.hasFixPhoto,
+    device: d.device || '',
     created: d.created || (created ? created.toISOString() : ''),
     createdMs: created ? created.getTime() : Date.parse(d.created || '') || 0,
     timeOut: d.timeOut || '', timeReturned: d.timeReturned || '', duration: d.duration || '',
     startedAt: d.startedAt || '', finishedAt: d.finishedAt || '', resolution: d.resolution || '',
     pausedAt: d.pausedAt || '', heldMs: Number(d.heldMs || 0),
     holds: (Array.isArray(d.holds) ? d.holds : []).map(h => [h.p || '', h.r || '', h.f || '']),
-    signature: '', photo: ''
+    signature: '', photo: '', fixPhoto: ''
   };
 }
 const holdsOut = list => list.map(h => ({ p: h[0] || '', r: h[1] || '', f: h[2] || '' }));
@@ -149,10 +151,47 @@ function watchJob(id, onRow, onError) {
     err => onError && onError(err));
 }
 
-async function getMedia(id) {
-  const doc = await db.collection('media').doc(id).get();
-  const d = doc.exists ? doc.data() : {};
-  return { signature: d.signature || '', photo: d.photo || '' };
+/* The pictures of a job: the staff's signature and photo (media/{id}), and
+   the picture IT added when finishing (fixes/{id}). Given the row, only the
+   ones it says exist are asked for. */
+async function getMedia(id, r) {
+  const wantMedia = !r || r.hasSignature || r.hasPhoto;
+  const wantFix = !!(r && r.hasFixPhoto);
+  const [m, f] = await Promise.all([
+    wantMedia ? db.collection('media').doc(id).get() : null,
+    wantFix ? db.collection('fixes').doc(id).get() : null
+  ]);
+  const d = m && m.exists ? m.data() : {};
+  return { signature: d.signature || '', photo: d.photo || '',
+           fixPhoto: f && f.exists ? f.data().photo || '' : '' };
+}
+/** True while a row says it has pictures that are not loaded yet. */
+function needsMedia(r) {
+  return ((r.hasSignature || r.hasPhoto) && !r.signature && !r.photo)
+      || (r.hasFixPhoto && !r.fixPhoto);
+}
+
+/* A picture from the camera, made small enough to keep: about 45 KB. */
+function shrinkPhoto(file, maxChars = 45000) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(img.src);
+      const steps = [[900, .7], [760, .62], [640, .55], [520, .5], [420, .45], [340, .4]];
+      let out = '';
+      for (const [max, q] of steps) {
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if (out.length <= maxChars) break;
+      }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error('That file is not a picture'));
+    img.src = URL.createObjectURL(file);
+  });
 }
 
 /* ── filing a job ──────────────────────────────────────────────────────
@@ -206,13 +245,14 @@ function notifyNew(id) {
 /* ── the work clock (IT) ───────────────────────────────────────────────
    Each step reads the job first and refuses a move that makes no sense, so
    two people pressing at once cannot, say, finish a job twice. */
-function step(id, fn) {
+function step(id, fn, also) {
   const ref = db.collection('jobs').doc(id);
   return db.runTransaction(async t => {
     const doc = await t.get(ref);
     if (!doc.exists) throw new Error('This job no longer exists');
     const patch = fn(rowOf(doc), new Date());
     t.update(ref, patch);
+    if (also) also(t, patch);
     return patch;
   });
 }
@@ -247,7 +287,9 @@ const resume = id => step(id, (r, now) => {
   return { status: 'In Progress', pausedAt: '', heldMs: held, holds: holdsOut(closeHold(r, now, false)) };
 });
 
-const finish = (id, note) => step(id, (r, now) => {
+/* Finish, with an optional note and an optional picture of the fix. The
+   picture is written in the same step, so a job is never left half-finished. */
+const finish = (id, note, photo) => step(id, (r, now) => {
   if (r.finishedAt) throw new Error('This job is already finished');
   if (!r.startedAt) throw new Error('Press Start before finishing this job');
   let held = r.heldMs, holds = r.holds;
@@ -262,8 +304,9 @@ const finish = (id, note) => step(id, (r, now) => {
   };
   const text = String(note == null ? '' : note).trim().slice(0, 2000);
   if (text) patch.resolution = text;
+  if (photo) patch.hasFixPhoto = true;
   return patch;
-});
+}, photo ? t => t.set(db.collection('fixes').doc(id), { photo, createdAt: FV.serverTimestamp() }) : null);
 
 /* ── admin ─────────────────────────────────────────────────────────── */
 const updateJob = (id, patch) => db.collection('jobs').doc(id).update(patch);
@@ -272,6 +315,7 @@ function deleteJob(id) {
   const b = db.batch();
   b.delete(db.collection('jobs').doc(id));
   b.delete(db.collection('media').doc(id));
+  b.delete(db.collection('fixes').doc(id));
   return b.commit();
 }
 
@@ -396,7 +440,7 @@ function why(err) {
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
   DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
-  watchJobs, watchJob, getMedia, peekTicket, createJob,
+  watchJobs, watchJob, getMedia, needsMedia, shrinkPhoto, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,
   getSettings, saveSettings, getStaff, saveStaff,
   gate, signOut, callScript, why

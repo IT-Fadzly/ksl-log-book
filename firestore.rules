@@ -7,7 +7,8 @@ rules_version = '2';
 //
 //   Anyone with the link   files a job, and reads back a job by its id for
 //                          60 days (that is how a phone shows "my jobs")
-//   IT staff (signed in)   sees every job; Start / Hold / Resume / Finish
+//   IT staff (signed in)   sees every job; Start / Hold / Resume / Finish,
+//                          with a note and a picture of the fix if needed
 //   Admins (signed in)     everything IT can, plus edit, delete, the logo,
 //                          and the staff list
 //
@@ -56,7 +57,7 @@ service cloud.firestore {
     function clockOnly() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
         'status', 'startedAt', 'timeOut', 'pausedAt', 'heldMs', 'holds',
-        'finishedAt', 'timeReturned', 'duration', 'resolution'
+        'finishedAt', 'timeReturned', 'duration', 'resolution', 'hasFixPhoto'
       ]);
     }
 
@@ -79,6 +80,20 @@ service cloud.firestore {
         && str(request.resource.data.photo, 300000)
         && !exists(/databases/$(database)/documents/jobs/$(id))
         && existsAfter(/databases/$(database)/documents/jobs/$(id));
+      allow update, delete: if isAdmin();
+    }
+
+    // The picture IT adds when finishing a job. Written once, in the same
+    // step that finishes it; read by id like the job itself.
+    match /fixes/{id} {
+      allow get: if isIT() || recent();
+      allow list: if false;
+      allow create: if isIT()
+        && request.resource.data.keys().hasOnly(['photo', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && str(request.resource.data.photo, 300000)
+        && request.resource.data.photo.matches('data:image/.*')
+        && getAfter(/databases/$(database)/documents/jobs/$(id)).data.hasFixPhoto == true;
       allow update, delete: if isAdmin();
     }
 

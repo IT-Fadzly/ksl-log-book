@@ -19,6 +19,9 @@ const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" class="inline-block h
 const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" class="inline-block h-[12px] w-[12px] align-[-1px]"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>';
 const PRI_COLOR = { Low: 'var(--c-aqua)', Medium: 'var(--c-blue)', High: 'var(--c-orange)', Critical: 'var(--c-red)' };
 const PRI_RANK  = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-12-09" → "09 Dec" */
+const shortDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${m[3]} ${MON[+m[2] - 1]}` : (d || ''); };
 
 let rows = [], tab = 'wait';
 const DAYS = 30;                         // finished jobs shown: the last month
@@ -187,38 +190,42 @@ function renderStats() {
 const mediaCache = new Map();
 const inFlight = new Set();
 
+/* Keyed by id, plus a mark once IT adds a picture at Finish, so a job seen
+   before it was finished is fetched again afterwards. */
+const mkey = r => r.id + (r.hasFixPhoto ? '|f' : '');
+
 /** Put any pictures we already hold back onto the freshly loaded rows. */
 function applyMedia(list) {
   let any = false;
   list.forEach(r => {
-    const m = mediaCache.get(r.id);
-    if (m && (m.signature || m.photo) && !r.signature && !r.photo) { Object.assign(r, m); any = true; }
+    const m = mediaCache.get(mkey(r));
+    if (m && KSL.needsMedia(r) && (m.signature || m.photo || m.fixPhoto)) { Object.assign(r, m); any = true; }
   });
   return any;
 }
 
 async function fetchMedia(ids) {
-  const want = ids.filter(id => id && !mediaCache.has(id) && !inFlight.has(id)).slice(0, 20);
+  const want = ids.map(id => rows.find(r => r.id === id))
+    .filter(r => r && !mediaCache.has(mkey(r)) && !inFlight.has(mkey(r))).slice(0, 20);
   if (!want.length) return false;
-  want.forEach(id => inFlight.add(id));
+  const keys = want.map(mkey);
+  keys.forEach(k => inFlight.add(k));
   try {
-    const got = await Promise.all(want.map(id => KSL.getMedia(id).catch(() => ({ signature: '', photo: '' }))));
+    const got = await Promise.all(want.map(r => KSL.getMedia(r.id, r).catch(() => ({ signature: '', photo: '', fixPhoto: '' }))));
     // Cache the misses too, so a row without pictures is never asked for twice.
-    want.forEach((id, i) => mediaCache.set(id, got[i]));
+    keys.forEach((k, i) => mediaCache.set(k, got[i]));
     return applyMedia(rows);
   } catch {
     return false;
   } finally {
-    want.forEach(id => inFlight.delete(id));
+    keys.forEach(k => inFlight.delete(k));
   }
 }
 
 /** Fill in the pictures for the rows on screen, then repaint once. */
 function hydrateVisible(list) {
   applyMedia(list);
-  const ids = list
-    .filter(r => (r.hasSignature || r.hasPhoto) && !r.signature && !r.photo)
-    .map(r => r.id);
+  const ids = list.filter(KSL.needsMedia).map(r => r.id);
   if (ids.length) fetchMedia(ids).then(got => { if (got) render(); });
 }
 
@@ -262,7 +269,21 @@ $('#tab-group').addEventListener('click', e => {
   $$('#tab-group button').forEach(x => x.classList.toggle('is-on', x === b));
   tab = b.dataset.tab; page = 1; render(); buzz();
 });
-[$('#search'), $('#f-dept')].forEach(el => el.addEventListener('input', () => { page = 1; render(); }));
+/* Sort: by priority (the default), or by the date and time it was filed.
+   Remembered on this phone. */
+const SORT_KEY = 'ksl-it-sort';
+try { const v = localStorage.getItem(SORT_KEY); if (v && $(`#f-sort option[value="${v}"]`)) $('#f-sort').value = v; } catch {}
+$('#f-sort').addEventListener('change', () => {
+  try { localStorage.setItem(SORT_KEY, $('#f-sort').value); } catch {}
+});
+const filed = r => r.createdMs || Date.parse(`${r.date}T${r.time || '00:00'}`) || 0;
+const SORTS = {
+  pri: (a, b) => ((PRI_RANK[a.priority] ?? 9) - (PRI_RANK[b.priority] ?? 9)) || (filed(b) - filed(a)),
+  new: (a, b) => filed(b) - filed(a),
+  old: (a, b) => filed(a) - filed(b)
+};
+
+[$('#search'), $('#f-dept'), $('#f-sort')].forEach(el => el.addEventListener('input', () => { page = 1; render(); }));
 
 function visible() {
   const q = $('#search').value.trim().toLowerCase();
@@ -273,7 +294,7 @@ function visible() {
       : tab === 'hold' ? isPaused(r) : isDone(r)))
     .filter(r => !dp || KSL.deptGroup(r.department) === dp)
     .filter(r => !q || [r.ticket, r.name, r.department, r.request, r.category].join(' ').toLowerCase().includes(q))
-    .sort((a, b) => (PRI_RANK[a.priority] ?? 9) - (PRI_RANK[b.priority] ?? 9));
+    .sort(SORTS[$('#f-sort').value] || SORTS.pri);
 }
 
 function render() {
@@ -290,7 +311,7 @@ function render() {
         <span class="text-[11px] font-semibold" style="color:${PRI_COLOR[r.priority]}">${esc(r.priority)}</span>
         <span class="truncate font-display text-[13.5px] font-semibold">${esc(r.name)}</span>
         <span class="truncate text-[12px] text-muted">· ${esc(r.department)}</span>
-        <span class="ml-auto shrink-0 font-mono text-[11px] text-muted">${esc(r.time)}</span>
+        <span class="ml-auto shrink-0 font-mono text-[11px] text-muted">${esc(shortDate(r.date))} ${esc(r.time)}</span>
       </div>
       <div class="ent-sub">
         <span class="ent-req">${esc(r.request)}${r.resolution ? ` <span style="color:var(--c-aqua)">· ${esc(r.resolution)}</span>` : ''}</span>
@@ -307,6 +328,7 @@ function render() {
           : `<button class="btn-primary shrink-0 !py-1 !px-3 !text-[12px]" data-act="start" data-id="${esc(r.id)}">Start ${PLAY}</button>`}
       </div>
       ${timelineRow(r)}
+      ${r.fixPhoto ? `<img src="${r.fixPhoto}" alt="picture of the fix" class="fix-thumb mt-2 max-h-28 cursor-zoom-in rounded-lg border border-line" data-act="zoom" data-id="${esc(r.id)}" />` : ''}
     </article>`;
   }).join('');
 }
@@ -332,12 +354,33 @@ $('#modal').addEventListener('click', e => {
 });
 $('#modal').addEventListener('submit', e => {
   e.preventDefault();
-  closeNote($('#fin-note').value.trim());
+  closeNote({ note: $('#fin-note').value.trim(), photo: finPhoto });
+});
+
+/* The picture of the fix: optional, made small before it is kept. */
+let finPhoto = '';
+$('#modal').addEventListener('change', async e => {
+  if (e.target.id !== 'fin-photo') return;
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    finPhoto = await KSL.shrinkPhoto(file);
+    $('#fin-preview').src = finPhoto;
+    $('#fin-photo-wrap').classList.replace('hidden', 'flex');
+    $('#fin-photo-btn').classList.add('hidden');
+  } catch (err) { toast(KSL.why(err), 'err'); }
+});
+$('#modal').addEventListener('click', e => {
+  if (!e.target.closest('#fin-photo-clear')) return;
+  finPhoto = ''; $('#fin-photo').value = '';
+  $('#fin-photo-wrap').classList.replace('flex', 'hidden');
+  $('#fin-photo-btn').classList.remove('hidden');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNote(null); });
 
-/** Ask for the note. Resolves to the text, or to null if the job was left open. */
+/** Ask for the note and picture. Resolves to { note, photo }, or to null if
+    the job was left open. */
 function askNote(r) {
+  finPhoto = '';
   $('#modal-card').innerHTML = `
     <div class="mb-4">
       <p class="font-mono text-[11px] font-semibold text-neon">${esc(r.ticket)}</p>
@@ -349,7 +392,18 @@ function askNote(r) {
         <textarea id="fin-note" rows="4" maxlength="2000" placeholder=" " class="input peer"></textarea>
         <span class="fl-label">What was it, and how was it fixed?</span>
       </label>
-      <p class="text-[11px] text-muted">Optional — leave it empty if there is nothing to add. The time is stamped now and the job is marked Resolved.</p>
+      <div>
+        <label id="fin-photo-btn" class="chip chip-ghost inline-flex cursor-pointer items-center gap-1.5">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Add picture
+          <input id="fin-photo" type="file" accept="image/*" class="hidden" />
+        </label>
+        <div id="fin-photo-wrap" class="hidden items-start gap-3">
+          <img id="fin-preview" alt="picture of the fix" class="max-h-32 rounded-lg border border-line" />
+          <button type="button" id="fin-photo-clear" class="chip chip-ghost !text-[12px]">Remove</button>
+        </div>
+      </div>
+      <p class="text-[11px] text-muted">Both optional — leave them empty if there is nothing to add. The time is stamped now and the job is marked Resolved.</p>
       <div class="flex gap-2 pt-1">
         <button type="submit" class="btn-primary flex-1 !py-2.5">Finish ${TICK}</button>
         <button type="button" data-act="cancel" class="btn-ghost !py-2.5">Cancel</button>
@@ -364,6 +418,8 @@ function askNote(r) {
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const r = rows.find(x => x.id === b.dataset.id); if (!r) return;
+
+  if (b.dataset.act === 'zoom') { b.classList.toggle('max-h-28'); return; }
 
   /* Start: IT has picked the job up, so the clock begins here — not when
      the request was filed. */
@@ -402,13 +458,14 @@ $('#list').addEventListener('click', async e => {
   }
 
   if (b.dataset.act !== 'finish') return;
-  const note = await askNote(r);
-  if (note === null) return;                 // the dialog was dismissed
+  const got = await askNote(r);
+  if (got === null) return;                  // the dialog was dismissed
 
   b.disabled = true; b.textContent = 'Finishing…';
   try {
-    const res = await KSL.finish(r.id, note);
+    const res = await KSL.finish(r.id, got.note, got.photo);
     Object.assign(r, res, { holds: res.holds.map(h => [h.p, h.r, h.f]) });
+    if (got.photo) { r.fixPhoto = got.photo; mediaCache.set(mkey(r), { signature: r.signature, photo: r.photo, fixPhoto: got.photo }); }
     buzz([18, 40, 18]); celebrate();
     toast(`${r.ticket} finished ${stamp(res.finishedAt)}`);
     render(); renderStats();
