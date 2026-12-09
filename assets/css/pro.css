@@ -307,102 +307,114 @@
   :root .hdr-wrap .pink-btn:not(.pink-btn-compact) { width: auto; padding: 0 .7rem; }
 }
 
-/* ── yellow mode: racing yellow ───────────────────────────────────────
-   Fluorescent yellow with black and a cyan-blue edge, like a race number:
-   a black app bar, light panels with a black border, a cyan inner line and
-   a hard black shadow, bold italic headings. */
+/* ── yellow mode: race-bike blue, white and yellow ────────────────────
+   Racing blue and white like the bike, yellow for what matters. Headings
+   are yellow letters with a blue edge, a thin white line and a dark drop,
+   like a race number. Panels are white; the background is blue with white
+   livery stripes. */
 :root.yellow {
   color-scheme: light;
-  --surface: 230 240  20;      /* #e6f014 fluorescent yellow */
-  --panel:   255 255 235;      /* #ffffeb */
-  --line:     17  17  17;
-  --ink:      17  17  17;
-  --subink:   40  40  40;
-  --muted:    85  85  70;
-  --accent:    #111111;
-  --accent-2:  #1fb3e8;
-  --accent-ink:#e6f014;
-  --tint:     240 248 140;
-  --cyan:      #1fb3e8;        /* the blue edge */
-  --bar:       #111;
-  --bar-ink:   #e6f014;
-  --bar-muted: #c8d24a;
-  /* status colours that read on yellow */
-  --c-blue:   #0369a1;
-  --c-orange: #c2410c;
-  --c-aqua:   #047857;
-  --c-yellow: #a16207;
-  --c-red:    #b91c1c;
-  --race:      0 0 0 2px #111, inset 0 0 0 2px #1fb3e8, 5px 5px 0 #111;
-  --shadow-sm: none;
-  --shadow-md: 6px 6px 0 #111;
+  --surface:  21  56 156;      /* #15389c racing blue */
+  --panel:   255 255 255;
+  --line:    196 210 240;
+  --ink:      13  32  84;      /* #0d2054 navy text */
+  --subink:   38  60 120;
+  --muted:    92 110 160;
+  --accent:    #1f4fd1;
+  --accent-2:  #e8f20e;
+  --accent-ink:#ffffff;
+  --tint:     230 237 255;
+  --blue:      #1f4fd1;
+  --navy:      #0b1d52;
+  --yel:       #eef71a;
+  --bar:       #0b1d52;
+  --bar-ink:   #ffffff;
+  --bar-muted: #b8c7f0;
+  --c-blue:   #1f6fd6;
+  --c-orange: #e0611f;
+  --c-aqua:   #0f9d6c;
+  --c-yellow: #c08a00;
+  --c-red:    #d63a3a;
+  /* yellow letters: blue edge, thin white line, dark drop */
+  --race-text:
+     1.5px 0 0 var(--blue), -1.5px 0 0 var(--blue), 0 1.5px 0 var(--blue), 0 -1.5px 0 var(--blue),
+     1.1px 1.1px 0 var(--blue), -1.1px -1.1px 0 var(--blue), 1.1px -1.1px 0 var(--blue), -1.1px 1.1px 0 var(--blue),
+     3px 0 0 #fff, -3px 0 0 #fff, 0 3px 0 #fff, 0 -3px 0 #fff,
+     2.2px 2.2px 0 #fff, -2.2px -2.2px 0 #fff, 2.2px -2.2px 0 #fff, -2.2px 2.2px 0 #fff,
+     4.5px 4.5px 0 var(--navy);
+  --shadow-sm: 0 2px 0 rgb(11 29 82 / .25);
+  --shadow-md: 0 10px 30px -10px rgb(11 29 82 / .5);
 }
 :root.yellow body { background: rgb(var(--surface)); }
 :root.yellow .bg-stage { display: block !important; background:
-  repeating-linear-gradient(-58deg, transparent 0 46px, rgb(255 255 255 / .18) 46px 50px), #e6f014; }
+  linear-gradient(118deg, transparent 0 58%, rgb(255 255 255 / .92) 58% 61%, transparent 61% 64%, rgb(238 247 26 / .9) 64% 65.2%, transparent 65.2%),
+  linear-gradient(170deg, #1f4fd1 0%, #15389c 45%, #0b1d52 100%); }
 :root.yellow .aurora { display: none; }
-:root.yellow #gate { background: #e6f014 !important; }
+:root.yellow #gate { background: linear-gradient(170deg, #1f4fd1, #0b1d52) !important; }
 
-/* panels: light, black edge, cyan inner line, hard shadow */
+/* panels: white, blue edge, a yellow stripe on top */
 :root.yellow .glass, :root.yellow .pager {
-  background: rgb(var(--panel)); border-color: transparent; box-shadow: var(--race);
+  background: #fff; border: 2px solid var(--navy);
+  box-shadow: inset 0 4px 0 var(--yel), 4px 4px 0 var(--navy);
 }
-:root.yellow .entry { background: rgb(var(--panel)); border-color: #111; }
-:root.yellow .entry:hover { box-shadow: 0 0 0 1px #1fb3e8, 4px 4px 0 #111; border-color: #111; }
-:root.yellow .stat { border-left-color: #1fb3e8; }
-:root.yellow #modal-card, :root.yellow .toast { background: #ffffeb; border: 2px solid #111; box-shadow: inset 0 0 0 2px #1fb3e8, 6px 6px 0 #111; }
+:root.yellow .entry { background: #fff; border-color: var(--line); }
+:root.yellow .entry:hover { border-color: var(--blue); box-shadow: 3px 3px 0 var(--navy); }
+:root.yellow .stat { border-left: 4px solid var(--yel); }
+:root.yellow #modal-card, :root.yellow .toast { background: #fff; border: 2px solid var(--navy); box-shadow: inset 0 4px 0 var(--yel), 6px 6px 0 var(--navy); }
 
-/* app bar: black, yellow letters, cyan line */
-:root.yellow body > header { background: #111; border-bottom: 4px solid #1fb3e8; box-shadow: 0 4px 0 #111; }
-:root.yellow body > header #brand-name { color: #e6f014; font-style: italic; font-weight: 800; }
-:root.yellow body > header #brand-name .gradient-text { color: #1fb3e8; }
-:root.yellow body > header #brand-badge { background: #e6f014; color: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
-:root.yellow body > header .icon-btn, :root.yellow body > header .chip { background-color: transparent; border: 1px solid rgb(230 240 20 / .55); color: #e6f014; }
-:root.yellow body > header .icon-btn:hover, :root.yellow body > header .chip:hover { background: rgb(230 240 20 / .12); border-color: #e6f014; color: #fff; }
-:root.yellow body > header .tab-btn { color: #c8d24a; }
-:root.yellow body > header .tab-btn.is-on { color: #e6f014; border-bottom-color: #1fb3e8; }
-:root.yellow body > header .tab-btn.is-on .tab-badge { background: #1fb3e8; color: #111; }
-:root.yellow body > nav { background: #111; border-top: 3px solid #1fb3e8; }
-:root.yellow .bnav { color: #c8d24a; }
-:root.yellow .bnav.is-on { color: #e6f014; }
-:root.yellow .bnav.is-on::after { background: #1fb3e8; }
+/* app bar: navy, a white and a yellow line under it */
+:root.yellow body > header { background: var(--navy); border-bottom: 3px solid #fff; box-shadow: 0 3px 0 var(--yel); }
+:root.yellow body > header #brand-name { color: var(--yel); font-style: italic; font-weight: 800; }
+:root.yellow body > header #brand-name .gradient-text { color: #fff; }
+:root.yellow body > header #brand-badge { background: var(--yel); color: var(--navy); box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px #fff; }
+:root.yellow body > header .icon-btn, :root.yellow body > header .chip { background-color: transparent; border: 1px solid rgb(255 255 255 / .45); color: #fff; }
+:root.yellow body > header .icon-btn:hover, :root.yellow body > header .chip:hover { background: rgb(255 255 255 / .12); border-color: #fff; color: #fff; }
+:root.yellow body > header .tab-btn { color: #b8c7f0; }
+:root.yellow body > header .tab-btn.is-on { color: #fff; border-bottom-color: var(--yel); }
+:root.yellow body > header .tab-btn.is-on .tab-badge { background: var(--yel); color: var(--navy); }
+:root.yellow body > nav { background: var(--navy); border-top: 3px solid #fff; }
+:root.yellow .bnav { color: #b8c7f0; }
+:root.yellow .bnav.is-on { color: var(--yel); }
+:root.yellow .bnav.is-on::after { background: var(--yel); }
 
-/* bold italic headings, like a race number */
-:root.yellow h2, :root.yellow h3, :root.yellow .field-title, :root.yellow .chart-title, :root.yellow .stat-num {
-  font-style: italic; font-weight: 800; letter-spacing: -.01em;
+/* race-number headings */
+:root.yellow h2, :root.yellow .stat-num {
+  color: var(--yel); font-style: italic; font-weight: 800; letter-spacing: .01em;
+  text-shadow: var(--race-text);
 }
-:root.yellow .field-title::before { background: #1fb3e8; width: 5px; transform: skewX(-18deg); }
-:root.yellow .text-neon { color: #0b7fae; }
+:root.yellow h3, :root.yellow .field-title, :root.yellow .chart-title {
+  font-style: italic; font-weight: 800; color: var(--navy);
+}
+:root.yellow .field-title::before { background: var(--yel); width: 6px; transform: skewX(-18deg); box-shadow: 0 0 0 1.5px var(--blue); }
+:root.yellow .text-neon { color: var(--blue); }
 
-/* type-in boxes and controls */
-:root.yellow .input { background: #fff; border: 2px solid #111; }
-:root.yellow .input:focus { border-color: #111; box-shadow: 0 0 0 3px #1fb3e8; }
-:root.yellow .fl .input:focus ~ .fl-label { color: #0b7fae; }
-:root.yellow .chip, :root.yellow .btn-ghost, :root.yellow .mini-select { background-color: #fff; border: 2px solid #111; color: #111; }
-:root.yellow .chip:hover, :root.yellow .btn-ghost:hover { background-color: #f4f9a8; border-color: #111; color: #111; }
-:root.yellow .segmented { background: #fff; border: 2px solid #111; }
-:root.yellow .segmented button.is-on { background: #111; color: #e6f014; box-shadow: none; }
+/* type-in boxes and small controls */
+:root.yellow .input { background: #fff; border: 2px solid #c4d2f0; }
+:root.yellow .input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(238 247 26 / .9); }
+:root.yellow .fl .input:focus ~ .fl-label { color: var(--blue); }
+:root.yellow .chip, :root.yellow .btn-ghost, :root.yellow .mini-select { background-color: #fff; border: 2px solid #c4d2f0; color: var(--navy); }
+:root.yellow .chip:hover, :root.yellow .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
+:root.yellow .segmented { background: #f1f5ff; border: 2px solid #c4d2f0; }
+:root.yellow .segmented button.is-on { background: var(--navy); color: #fff; box-shadow: none; }
 :root.yellow .segmented button[data-pri="High"].is-on     { color: #ffb37a; }
-:root.yellow .segmented button[data-pri="Critical"].is-on { color: #ff8a8a; }
-:root.yellow .segmented button[data-pri="Low"].is-on      { color: #7ff0c0; }
+:root.yellow .segmented button[data-pri="Critical"].is-on { color: #ff9a9a; }
+:root.yellow .segmented button[data-pri="Low"].is-on      { color: #8ff0c6; }
 
-/* black buttons with yellow letters and a cyan edge */
+/* buttons: yellow with blue letters and a navy drop */
 :root.yellow .btn-primary, :root.yellow .chip.is-on, :root.yellow .bg-neon {
-  background: #111; border-color: #111; color: #e6f014;
-  box-shadow: inset 0 0 0 2px #1fb3e8, 4px 4px 0 rgb(0 0 0 / .35);
+  background: var(--yel); border: 2px solid var(--blue); color: var(--navy);
+  box-shadow: 3px 3px 0 var(--navy);
 }
-:root.yellow .btn-primary { font-style: italic; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-:root.yellow .btn-primary:hover { filter: none; background: #222; }
-:root.yellow .progress-ring { background: conic-gradient(#1fb3e8 calc(var(--p) * 1%), #111 0); }
-:root.yellow .progress-ring::before { background: #ffffeb; }
-:root.yellow .sig-wrap { border: 2px solid #111; }
-:root.yellow .wk-bar, :root.yellow .bar-fill { background: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
-:root.yellow .bar-track { background: #eef59a; }
-:root.yellow .tab-badge { background: #111; color: #e6f014; }
-:root.yellow ::selection { background: #1fb3e8; color: #111; }
-:root.yellow .pill { background: color-mix(in srgb, currentColor 14%, #fff); }
+:root.yellow .btn-primary { font-style: italic; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+:root.yellow .btn-primary:hover { filter: brightness(1.04); }
+:root.yellow .progress-ring { background: conic-gradient(var(--blue) calc(var(--p) * 1%), #e3eaff 0); }
+:root.yellow .sig-wrap { border: 2px solid #c4d2f0; }
+:root.yellow .wk-bar, :root.yellow .bar-fill { background: var(--blue); box-shadow: inset 0 3px 0 var(--yel); }
+:root.yellow .bar-track { background: #e3eaff; }
+:root.yellow .tab-badge { background: var(--navy); color: var(--yel); }
+:root.yellow ::selection { background: var(--yel); color: var(--navy); }
 
-/* the yellow button: filled yellow with a cyan and black edge */
-.yellow-btn { color: #111; background: #e6f014; box-shadow: inset 0 0 0 2px #1fb3e8, 0 0 0 1.5px #111; }
-:root.yellow .yellow-btn { background: #111; color: #e6f014; box-shadow: inset 0 0 0 2px #1fb3e8, 0 0 0 1.5px #e6f014; }
-:root.pink .yellow-btn { background: #e6f014; color: #111; box-shadow: inset 0 0 0 2px #1fb3e8; }
+/* the yellow button: yellow, blue edge, white ring */
+.yellow-btn { color: #0b1d52; background: #eef71a; box-shadow: inset 0 0 0 2px #1f4fd1, 0 0 0 1.5px #fff; }
+:root.yellow .yellow-btn { background: #0b1d52; color: #eef71a; box-shadow: inset 0 0 0 2px #eef71a, 0 0 0 1.5px #fff; }
+:root.pink .yellow-btn { background: #eef71a; color: #0b1d52; box-shadow: inset 0 0 0 2px #1f4fd1; }

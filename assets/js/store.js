@@ -31,7 +31,7 @@ if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
    dark-mode setting decides between light and dark. */
 const THEMES = ['light', 'dark', 'pink', 'yellow'];
 const COLOURS = ['pink', 'yellow'];          // the colour modes, each with its own button
-const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', yellow: '#000000' };
+const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', yellow: '#0b1d52' };
 function getTheme() {
   let t = '';
   try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}

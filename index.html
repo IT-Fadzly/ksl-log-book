@@ -39,8 +39,14 @@ tailwind.config = {
   }
 }
 </script>
-<link rel="stylesheet" href="assets/css/style.css?v=18" />
-<link rel="stylesheet" href="assets/css/pro.css?v=1" />
+<!-- the stylesheets load fresh on every visit, like the scripts at the end:
+     a phone that kept an old copy would miss a new look or colour mode -->
+<script>
+  (function () { var t = Date.now();
+    document.write('<link rel="stylesheet" href="assets/css/style.css?t=' + t + '" />' +
+                   '<link rel="stylesheet" href="assets/css/pro.css?t=' + t + '" />'); })();
+</script>
+<noscript><link rel="stylesheet" href="assets/css/style.css" /><link rel="stylesheet" href="assets/css/pro.css" /></noscript>
 </head>
 <body class="min-h-[100dvh] bg-surface font-sans text-ink antialiased">
 
