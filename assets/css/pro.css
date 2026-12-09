@@ -146,115 +146,128 @@
 /* a hidden field stays hidden, whichever stylesheet loads last */
 .fl.hidden { display: none; }
 
-/* ── pink mode ────────────────────────────────────────────────────────
-   Coral pink into magenta into deep plum, with soft glows behind frosted
-   glass panels. Text is white; the boxes you type in stay light so they
-   read easily; the main button is hot pink. */
+/* ── pink mode: black and neon pink ───────────────────────────────────
+   A neon sign in the dark: black everywhere, hot pink light. Panels and
+   boxes are outlined in glowing pink, letters are neon pink, the main
+   button is filled pink. No purple. */
 :root.pink {
-  --surface:  74  20  76;      /* plum: what shows behind sheets and bars */
-  --panel:    92  28  84;      /* #5c1c54 — solid parts, e.g. the timeline box */
-  --line:    240 160 200;      /* soft pink rule */
-  --ink:     255 255 255;
-  --subink:  255 232 242;
-  --muted:   250 200 224;
-  --accent:    #ffd3e5;        /* pink-white for small accents on glass */
-  --accent-2:  #ff4f8b;
-  --accent-ink:#ffffff;
-  --tint:     140  50 120;
-  --hot:       #ff3d7f;        /* the button pink */
-  --bar:       rgb(60 8 50 / .28);
-  --bar-ink:   #ffffff;
-  --bar-muted: #ffd0e4;
-  /* status colours, lightened so they read on pink glass */
-  --c-blue:   #a8d1ff;
-  --c-orange: #ffc08f;
-  --c-aqua:   #8ff0c6;
-  --c-yellow: #ffe38a;
-  --c-red:    #ffb0bb;
-  --shadow-sm: 0 8px 30px -12px rgb(40 0 30 / .45);
-  --shadow-md: 0 12px 40px -12px rgb(40 0 30 / .6);
   color-scheme: dark;
+  --surface:   6   3   5;      /* near black */
+  --panel:    16   7  12;      /* #10070c */
+  --line:    255  45 149;      /* neon pink rule */
+  --ink:     255 160 214;      /* #ffa0d6 neon letters */
+  --subink:  255 186 226;
+  --muted:   214 120 172;
+  --accent:    #ff2d95;
+  --accent-2:  #ff5fb0;
+  --accent-ink:#ffffff;
+  --tint:      52   8  30;
+  --hot:       #ff2d95;
+  --bar:       #000;
+  --bar-ink:   #ffa0d6;
+  --bar-muted: #d678ac;
+  --neon:      #ffa0d6;
+  --neon-glow: 0 0 2px #ffe3f2, 0 0 7px #ff2d95, 0 0 16px #ff2d95, 0 0 30px #d60f73;
+  --neon-soft: 0 0 5px rgb(255 45 149 / .55);
+  --edge-glow: 0 0 0 1px rgb(255 45 149 / .9), 0 0 10px rgb(255 45 149 / .55), inset 0 0 12px rgb(255 45 149 / .12);
+  /* status colours, bright enough for black */
+  --c-blue:   #6cb8ff;
+  --c-orange: #ff9a52;
+  --c-aqua:   #3ee6a0;
+  --c-yellow: #ffd84a;
+  --c-red:    #ff5d6c;
+  --shadow-sm: none;
+  --shadow-md: 0 10px 40px -10px rgb(255 45 149 / .35);
 }
 
-/* the backdrop: gradient and glows, fixed behind everything */
-:root.pink .bg-stage {
-  display: block !important;
-  background: linear-gradient(165deg, #ff7a8a 0%, #f0507e 22%, #c2418e 52%, #6a1f5e 78%, #2c0b2f 100%);
-}
-:root.pink .aurora { display: block; filter: blur(80px); opacity: .55; animation: none; }
-:root.pink .aurora-1 { background: #ff5f6d; top: -10rem; left: -6rem; right: auto; }
-:root.pink .aurora-2 { background: #ff9ac1; bottom: 10%; left: 30%; }
-:root.pink .aurora-3 { background: #8a2a7d; top: 35%; right: -8rem; }
-:root.pink #gate { background: linear-gradient(165deg, #ff7a8a 0%, #f0507e 22%, #c2418e 52%, #6a1f5e 78%, #2c0b2f 100%) !important; }
+/* the dark, with a faint pink haze in two corners */
+:root.pink .bg-stage { display: block !important; background: #000; }
+:root.pink .aurora { display: block; filter: blur(110px); animation: none; }
+:root.pink .aurora-1 { background: #ff2d95; opacity: .16; top: -12rem; left: -10rem; right: auto; }
+:root.pink .aurora-2 { background: #ff2d95; opacity: .10; bottom: -12rem; right: -10rem; left: auto; }
+:root.pink .aurora-3 { display: none; }
+:root.pink #gate { background: #000 !important; }
 
-/* frosted glass */
+/* panels: black, outlined in glowing pink */
 :root.pink .glass, :root.pink .entry, :root.pink .pager {
-  background: rgb(255 255 255 / .13);
-  border-color: rgb(255 255 255 / .35);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-sm);
+  background: rgb(14 5 10 / .82);
+  border-color: transparent;
+  box-shadow: var(--edge-glow);
 }
-:root.pink .entry:hover { border-color: rgb(255 255 255 / .7); }
-:root.pink #modal-card, :root.pink .toast {
-  background: rgb(84 22 76 / .96);
-  border-color: rgb(255 255 255 / .3);
-}
+:root.pink .entry:hover { box-shadow: 0 0 0 1px #ff5fb0, 0 0 16px rgb(255 45 149 / .8); }
+:root.pink .list-compact .entry.compact { margin-top: 6px; border-radius: 6px; }
+:root.pink .list-compact .entry.compact:first-child { margin-top: 0; }
+:root.pink #modal-card, :root.pink .toast { background: #0c0408; border-color: #ff2d95; box-shadow: var(--edge-glow), var(--shadow-md); }
+:root.pink .stat { border-left-color: #ff2d95; }
 
-/* app bar and phone tab bar: glass on the gradient */
+/* app bar and phone tab bar: black with a neon line */
 :root.pink body > header {
-  background: rgb(60 8 50 / .28);
-  border-bottom: 1px solid rgb(255 255 255 / .3);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: #000; border-bottom: 2px solid #ff2d95;
+  box-shadow: 0 0 14px rgb(255 45 149 / .6);
 }
-:root.pink body > header #brand-badge { color: var(--hot); }
-:root.pink body > header .tab-btn.is-on .tab-badge { background: var(--hot); }
-:root.pink body > nav { background: rgb(60 8 50 / .55); border-color: rgb(255 255 255 / .25); }
-:root.pink .bnav.is-on { color: #fff; }
-:root.pink .bnav.is-on::after { background: var(--hot); }
+:root.pink body > header #brand-badge { background: #000; color: #ff2d95; box-shadow: var(--edge-glow); }
+:root.pink body > header .icon-btn, :root.pink body > header .chip { border-color: rgb(255 45 149 / .6); color: #ffa0d6; }
+:root.pink body > header .icon-btn:hover, :root.pink body > header .chip:hover { background: rgb(255 45 149 / .12); border-color: #ff2d95; color: #fff; }
+:root.pink body > header .tab-btn.is-on { border-bottom-color: #ff2d95; }
+:root.pink body > header .tab-btn.is-on .tab-badge { background: #ff2d95; }
+:root.pink body > nav { background: rgb(0 0 0 / .9); border-color: #ff2d95; box-shadow: 0 0 14px rgb(255 45 149 / .5); }
+:root.pink .bnav { color: #d678ac; }
+:root.pink .bnav.is-on::after { background: #ff2d95; box-shadow: 0 0 8px #ff2d95; }
 
-/* type-in boxes stay light, like the pictures */
+/* type-in boxes: black with a pink edge, white text */
 :root.pink .input {
-  background: rgb(255 255 255 / .94); border-color: transparent;
-  color: #3d0b33;
+  background: #0a0307; border-color: rgb(255 45 149 / .55); color: #fff;
 }
-:root.pink .input:focus { background: #fff; border-color: var(--hot); box-shadow: 0 0 0 3px rgb(255 61 127 / .35); }
-:root.pink .fl-label, :root.pink .fl .input:focus ~ .fl-label { color: #9b4f84; }
-:root.pink select.input, :root.pink option { color: #3d0b33; }
+:root.pink .input:focus { background: #0a0307; border-color: #ff2d95; box-shadow: 0 0 0 1px #ff2d95, 0 0 14px rgb(255 45 149 / .6); }
+:root.pink .fl-label { color: #d678ac; }
+:root.pink .fl .input:focus ~ .fl-label { color: #ff5fb0; }
+:root.pink .input::placeholder { color: #b06a90; }
+:root.pink select.input option, :root.pink .mini-select option { background: #0a0307; color: #fff; }
 :root.pink input[type="date"]::-webkit-calendar-picker-indicator,
-:root.pink input[type="time"]::-webkit-calendar-picker-indicator { filter: none; }
-:root.pink .input::placeholder { color: #b07a9f; }
-:root.pink .input.pl-9 ~ svg, :root.pink .relative > svg.text-muted { color: #9b4f84; }
+:root.pink input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.75) sepia(1) saturate(6) hue-rotate(290deg); }
 
-/* small controls: glass with white text */
+/* small controls: dark with pink edges */
 :root.pink .chip, :root.pink .btn-ghost, :root.pink .mini-select, :root.pink .icon-btn {
-  background-color: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .4); color: #fff;
+  background-color: transparent; border-color: rgb(255 45 149 / .55); color: #ffa0d6;
 }
-:root.pink .mini-select option { background: #fff; }
-:root.pink .chip:hover, :root.pink .btn-ghost:hover { background-color: rgb(255 255 255 / .22); color: #fff; border-color: #fff; }
-:root.pink .segmented { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .35); }
-:root.pink .segmented button { color: #ffe4ef; }
-:root.pink .segmented button.is-on { background: rgb(255 255 255 / .95); color: #3d0b33; }
-:root.pink .segmented button[data-pri="High"].is-on     { color: #d9480f; }
-:root.pink .segmented button[data-pri="Critical"].is-on { color: #c2255c; }
-:root.pink .segmented button[data-pri="Low"].is-on      { color: #0c8a5a; }
+:root.pink .chip:hover, :root.pink .btn-ghost:hover { background-color: rgb(255 45 149 / .12); border-color: #ff2d95; color: #fff; }
+:root.pink .segmented { background: #0a0307; border-color: rgb(255 45 149 / .55); }
+:root.pink .segmented button { color: #d678ac; }
+:root.pink .segmented button.is-on { background: rgb(255 45 149 / .18); color: #fff; box-shadow: 0 0 0 1px #ff2d95; }
+:root.pink .segmented button[data-pri="High"].is-on     { color: var(--c-orange); }
+:root.pink .segmented button[data-pri="Critical"].is-on { color: var(--c-red); }
+:root.pink .segmented button[data-pri="Low"].is-on      { color: var(--c-aqua); }
+:root.pink .tab-badge { background: rgb(255 45 149 / .2); color: #ffa0d6; }
 
-/* hot pink for what you press */
+/* filled hot pink for what you press */
 :root.pink .btn-primary, :root.pink .chip.is-on, :root.pink .bg-neon {
-  background: var(--hot); border-color: var(--hot); color: #fff;
-  box-shadow: 0 8px 20px -8px rgb(255 61 127 / .8);
+  background: #ff2d95; border-color: #ff2d95; color: #fff;
+  box-shadow: 0 0 14px rgb(255 45 149 / .75);
 }
 :root.pink .btn-primary { letter-spacing: .08em; text-transform: uppercase; }
-:root.pink .btn-primary:hover { filter: brightness(1.08); }
-:root.pink .stat { border-left-color: #fff; }
-:root.pink .field-title { color: #fff; }
-:root.pink .field-title::before { background: var(--hot); }
-:root.pink .progress-ring { background: conic-gradient(var(--hot) calc(var(--p) * 1%), rgb(255 255 255 / .2) 0); }
-:root.pink .progress-ring::before { background: rgb(120 30 100); }
-:root.pink .sig-wrap { border-color: rgb(255 255 255 / .6); }
-:root.pink .text-neon { color: #ffd3e5; }
-:root.pink .wk-bar, :root.pink .bar-fill { background: #fff; }
-:root.pink .bar-track { background: rgb(255 255 255 / .18); }
-:root.pink ::selection { background: var(--hot); color: #fff; }
+:root.pink .btn-primary:hover { filter: brightness(1.1); box-shadow: 0 0 22px rgb(255 45 149 / .95); }
+:root.pink .field-title::before { background: #ff2d95; box-shadow: 0 0 8px #ff2d95; }
+:root.pink .progress-ring { background: conic-gradient(#ff2d95 calc(var(--p) * 1%), rgb(255 45 149 / .15) 0); filter: drop-shadow(0 0 6px rgb(255 45 149 / .6)); }
+:root.pink .progress-ring::before { background: #0a0307; }
+:root.pink .sig-wrap { border-color: #ff2d95; box-shadow: 0 0 10px rgb(255 45 149 / .5); }
+:root.pink .wk-bar, :root.pink .bar-fill { background: #ff2d95; box-shadow: 0 0 10px rgb(255 45 149 / .7); }
+:root.pink .bar-track { background: rgb(255 45 149 / .12); }
+:root.pink .wk-axis { background: rgb(255 45 149 / .4); }
+:root.pink ::selection { background: #ff2d95; color: #fff; }
+
+/* neon letters: strong glow on headings, numbers and the title, soft on the rest */
+:root.pink body { color: var(--neon); text-shadow: var(--neon-soft); }
+:root.pink h1, :root.pink h2, :root.pink h3,
+:root.pink .field-title, :root.pink .chart-title, :root.pink .stat-num,
+:root.pink .wk-val, :root.pink #brand-name, :root.pink .text-neon,
+:root.pink .bnav.is-on, :root.pink body > header .tab-btn.is-on {
+  color: var(--neon); text-shadow: var(--neon-glow);
+}
+:root.pink #brand-name .gradient-text { color: #ff7cc4; }
+:root.pink .text-neon { color: #ff7cc4; }
+:root.pink .input, :root.pink .input *, :root.pink .fl-label, :root.pink .sig-wrap,
+:root.pink .chip.is-on, :root.pink .pink-btn, :root.pink #brand-badge, :root.pink option { text-shadow: none; }
+:root.pink .btn-primary { text-shadow: 0 0 6px rgb(255 255 255 / .6); }
 
 /* the light/dark button shows where a tap goes: moon to go dark, sun to go light */
 .theme-ico { display: none; }
@@ -265,39 +278,13 @@
   display: inline-flex; align-items: center; gap: .35rem;
   height: 2.4rem; padding: 0 .8rem; border-radius: 999px;
   font-size: 12.5px; font-weight: 700; letter-spacing: .02em;
-  color: #fff; background: linear-gradient(135deg, #ff7a8a, #ff3d7f 55%, #c2418e);
-  box-shadow: 0 4px 14px -4px rgb(255 61 127 / .75);
+  color: #fff; background: linear-gradient(135deg, #ff5fb0, #ff2d95 60%, #e0157f);
+  box-shadow: 0 4px 14px -4px rgb(255 45 149 / .8);
   transition: transform .15s, filter .15s;
 }
 .pink-btn:hover { filter: brightness(1.08); }
 .pink-btn:active { transform: scale(.95); }
 .pink-btn svg { width: 16px; height: 16px; }
-:root.pink .pink-btn { background: #fff; color: #ff3d7f; box-shadow: 0 0 0 2px rgb(255 255 255 / .5); }
+:root.pink .pink-btn { background: #000; color: #ff2d95; box-shadow: 0 0 0 1.5px #ff2d95, 0 0 12px rgb(255 45 149 / .8); }
 @media (max-width: 400px) { .pink-btn .pink-label { display: none; } .pink-btn { padding: 0 .65rem; } }
-:root.pink .input, :root.pink .mini-select option { color-scheme: light; }
 
-/* ── pink mode: neon letters ──────────────────────────────────────────
-   Pale pink letters with a pink glow, like a neon sign: strong on headings,
-   numbers and the title, soft on ordinary text so it stays easy to read.
-   Type-in boxes, buttons and the signature pad keep plain text. */
-:root.pink {
-  --neon:      #ffd9f7;
-  --neon-glow: 0 0 2px #fff, 0 0 6px #ff6ad5, 0 0 14px #ff3fc4, 0 0 26px #e620a8;
-  --neon-soft: 0 0 4px rgb(255 106 213 / .55);
-  --ink:     255 217 247;      /* #ffd9f7 */
-  --subink:  255 205 240;
-  --muted:   245 180 226;
-}
-:root.pink body { color: var(--neon); text-shadow: var(--neon-soft); }
-:root.pink h1, :root.pink h2, :root.pink h3,
-:root.pink .field-title, :root.pink .chart-title, :root.pink .stat-num,
-:root.pink .wk-val, :root.pink #brand-name, :root.pink .text-neon,
-:root.pink .bnav.is-on, :root.pink body > header .tab-btn.is-on {
-  color: var(--neon); text-shadow: var(--neon-glow);
-}
-:root.pink #brand-name .gradient-text { color: #ffb8ea; }
-/* plain where glow would blur: what you type, buttons, pictures, the toast */
-:root.pink .input, :root.pink .input *, :root.pink .fl-label, :root.pink .sig-wrap,
-:root.pink .btn-primary, :root.pink .chip.is-on, :root.pink .segmented button.is-on,
-:root.pink .pink-btn, :root.pink #brand-badge, :root.pink option { text-shadow: none; }
-:root.pink .btn-primary { text-shadow: 0 0 6px rgb(255 255 255 / .6); }

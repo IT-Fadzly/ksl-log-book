@@ -30,7 +30,7 @@ if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
    Every page reads the same choice. With none saved, the phone's own
    dark-mode setting decides between light and dark. */
 const THEMES = ['light', 'dark', 'pink'];
-const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#9d174d' };
+const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000' };
 function getTheme() {
   let t = '';
   try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}
