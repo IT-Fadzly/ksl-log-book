@@ -418,3 +418,42 @@
 .yellow-btn { color: #0b1d52; background: #eef71a; box-shadow: inset 0 0 0 2px #1f4fd1, 0 0 0 1.5px #fff; }
 :root.yellow .yellow-btn { background: #0b1d52; color: #eef71a; box-shadow: inset 0 0 0 2px #eef71a, 0 0 0 1.5px #fff; }
 :root.pink .yellow-btn { background: #eef71a; color: #0b1d52; box-shadow: inset 0 0 0 2px #1f4fd1; }
+
+/* ── layout fixes for phones ──────────────────────────────────────────
+   iPhone Safari gives date and time boxes a minimum width of their own and
+   centres the value, so they ran past the edge of their panel. They now
+   fill their space like every other box, with the value on the left. */
+:root input[type="date"].input, :root input[type="time"].input {
+  -webkit-appearance: none; appearance: none;
+  display: block; width: 100%; min-width: 0; max-width: 100%;
+  min-height: 3.4rem; text-align: left;
+}
+:root input[type="date"].input::-webkit-date-and-time-value,
+:root input[type="time"].input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+:root input[type="date"].mini-select { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 2.25rem; }
+:root input[type="date"].mini-select::-webkit-date-and-time-value { text-align: left; }
+/* a box in a grid or a row may shrink to its column instead of pushing out */
+:root .fl, :root .grid > *, :root .flex > .input, :root .mini-select { min-width: 0; }
+:root .glass { max-width: 100%; }
+/* the IT Desk's five tabs fit a phone: tighter, and if a very narrow phone
+   still cannot hold them, the row scrolls on its own, not the whole page */
+:root #tab-group { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+:root #tab-group::-webkit-scrollbar { display: none; }
+@media (max-width: 640px) {
+  :root #tab-group button { padding: .5rem .45rem; font-size: 12.5px; white-space: nowrap; }
+}
+/* the ticket number in a list row stays on one line; the name gives way */
+:root .entry .ent-top > .font-mono { white-space: nowrap; flex: none; }
+:root .entry .ent-top > .truncate { min-width: 0; }
+/* the Admin header carries the most buttons: a little tighter on phones */
+@media (max-width: 640px) {
+  :root .hdr-wrap { column-gap: .25rem; }
+  :root .hdr-wrap .chip { padding: .3rem .45rem; font-size: 11.5px; }
+  :root .hdr-wrap .icon-btn, :root .hdr-wrap .pink-btn-compact { height: 2rem; width: 2rem; }
+}
+@media (max-width: 380px) {
+  /* the page updates itself live, so the reload button can give way */
+  :root .hdr-wrap #btn-reload { display: none; }
+  :root .entry.compact .ent-top { gap: .3rem; }
+  :root .entry.compact { padding-left: .8rem; padding-right: .6rem; }
+}

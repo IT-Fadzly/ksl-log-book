@@ -384,6 +384,9 @@ function signaturePNG() {
 
 /* ── submit: the database must confirm before the form is cleared ──── */
 const markBad = (el, bad) => el.classList.toggle('is-bad', bad);
+// a box marked as missing clears as soon as something is typed into it
+form.addEventListener('input', e => { if (e.target.classList && e.target.value && e.target.value.trim()) markBad(e.target, false); });
+form.addEventListener('change', e => { if (e.target.classList && e.target.value) markBad(e.target, false); });
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
