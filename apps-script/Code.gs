@@ -63,7 +63,7 @@ var SHEET_API = false;                     // true = the old sheet actions work 
 
 /* The Firebase web API key — the same public value as in firebase-config.js.
    Used only to check a staff member's sign-in with Google. */
-var FIREBASE_API_KEY = 'AIzaSyCQfsrAy-_Ti1HWtP9tPLTSQ3vlutabGaQ';
+var FIREBASE_API_KEY = 'AIzaSyAh0ND2lt1dDU9LvNl9xEXltmeVklHElDI';
 
 /* The first admin: type YOUR Google email here before running
    migrateToFirestore(). After that, admins are managed on the Admin page. */
