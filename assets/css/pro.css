@@ -287,4 +287,19 @@
 .pink-btn svg { width: 16px; height: 16px; }
 :root.pink .pink-btn { background: #000; color: #ff2d95; box-shadow: 0 0 0 1.5px #ff2d95, 0 0 12px rgb(255 45 149 / .8); }
 @media (max-width: 400px) { .pink-btn .pink-label { display: none; } .pink-btn { padding: 0 .65rem; } }
+/* on the IT Desk and Admin the header is fuller: the heart alone on phones */
+@media (max-width: 640px) { .pink-btn-compact .pink-label { display: none; } .pink-btn-compact { padding: 0 .65rem; } }
 
+
+/* IT Desk and Admin headers on a phone: the name on its own line, the
+   buttons in a row under it, so nothing is squeezed or overlaps */
+:root .hdr-wrap .chip { white-space: nowrap; }
+@media (max-width: 640px) {
+  :root .hdr-wrap { flex-wrap: wrap; row-gap: .6rem; }
+  :root .hdr-wrap > #brand { flex: 0 0 100%; }
+  :root .hdr-wrap > #brand ~ * { flex: 0 0 auto; }
+  :root .hdr-wrap { justify-content: flex-end; }
+  :root .hdr-wrap { column-gap: .4rem; }
+  :root .hdr-wrap .chip { padding: .4rem .6rem; font-size: 12.5px; }
+  :root .hdr-wrap .icon-btn, :root .hdr-wrap .pink-btn { height: 2.2rem; width: 2.2rem; padding: 0; justify-content: center; }
+}

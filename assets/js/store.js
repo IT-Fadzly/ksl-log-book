@@ -61,6 +61,17 @@ function togglePink() {
   return setTheme('pink');
 }
 const toggleDark = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+
+/* The Pink and light/dark buttons, on whichever page has them. */
+function bindThemeButtons() {
+  const pink = document.getElementById('btn-pink'), dark = document.getElementById('btn-theme');
+  const paint = () => { if (pink) pink.setAttribute('aria-pressed', String(getTheme() === 'pink')); };
+  if (pink) pink.addEventListener('click', () => { togglePink(); paint(); });
+  if (dark) dark.addEventListener('click', () => { toggleDark(); paint(); });
+  paint();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindThemeButtons);
+else bindThemeButtons();
 (() => { const t = getTheme(); const el = document.documentElement;
   el.classList.toggle('dark', t === 'dark'); el.classList.toggle('pink', t === 'pink');
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = THEME_BAR[t]; })();

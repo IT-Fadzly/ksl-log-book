@@ -87,10 +87,8 @@ function celebrate() {
 }
 
 /* ── theme (light or dark, plus pink; remembered) / language (session only) ── */
-const paintPinkBtn = () => $('#btn-pink').setAttribute('aria-pressed', String(KSL.getTheme() === 'pink'));
-$('#btn-theme').addEventListener('click', () => { KSL.toggleDark(); paintPinkBtn(); buzz(); });
-$('#btn-pink').addEventListener('click', () => { KSL.togglePink(); paintPinkBtn(); buzz(); });
-paintPinkBtn();
+// the Pink and light/dark buttons are wired up in store.js, for every page
+['#btn-theme', '#btn-pink'].forEach(id => $(id).addEventListener('click', () => buzz()));
 $('#btn-lang').addEventListener('click', () => {
   lang = lang === 'en' ? 'ms' : 'en'; buzz();
   // the page count is built in code, so it needs a repaint to follow the language
