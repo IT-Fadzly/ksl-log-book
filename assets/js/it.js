@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   KSL Digital Log Book — IT Desk
+   KSL IT Service Request Form — IT Desk
    The work queue. Only signed-in IT staff get past the gate, and the
    database itself refuses everyone else, so this page holds no secret.
    Changes arrive live: a job filed on any phone appears here at once.

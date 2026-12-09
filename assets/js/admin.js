@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   KSL Digital Log Book — admin console
+   KSL IT Service Request Form — admin console
    Only admins get past the gate, and the database refuses everyone else
    too. This is the one page where a job can be edited or deleted, the
    staff list changed, or the app rebranded.

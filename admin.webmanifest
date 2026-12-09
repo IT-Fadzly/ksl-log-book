@@ -1,8 +1,8 @@
 {
   "id": "./admin.html",
-  "name": "KSL Log Book Admin",
+  "name": "KSL IT Service Request Admin",
   "short_name": "KSL Admin",
-  "description": "Dashboard, edit and delete for the KSL digital log book.",
+  "description": "Dashboard, edit and delete for the KSL IT Service Request Form.",
   "start_url": "./admin.html",
   "scope": "./",
   "display": "standalone",

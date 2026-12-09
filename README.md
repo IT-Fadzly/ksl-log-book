@@ -1,4 +1,4 @@
-# KSL · Digital Log Book
+# KSL · IT Service Request Form
 
 A futuristic, phone-first replacement for the paper/Forms service-request sheet.
 Plain HTML + CSS + JavaScript with Tailwind — no build step, no framework, no npm.

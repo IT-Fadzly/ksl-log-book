@@ -1,5 +1,5 @@
 /**
- * KSL Digital Log Book — Apps Script
+ * KSL IT Service Request Form — Apps Script
  * ---------------------------------------------------------------------
  * THE LOG BOOK NOW LIVES IN FIREBASE (Firestore). This script is kept for:
  *   1. push alerts to staff phones (it holds the Firebase service account,
@@ -166,7 +166,7 @@ function doPost(e) {
       case 'notify':     return reply(notifySettings_());
       case 'saveToken':  return reply(saveToken_(body.token, body.click));
       case 'dropToken':  return reply(dropToken_(body.token));
-      case 'testNotify': return reply(push_({ title: 'KSL Log Book', body: '✅ Test alert — this phone will be told about new requests.', tag: 'test' }));
+      case 'testNotify': return reply(push_({ title: 'KSL IT Service Request', body: '✅ Test alert — this phone will be told about new requests.', tag: 'test' }));
       case 'update': return reply(update_(body.entry));
       case 'start':  return reply(start_(body.id));
       case 'pause':  return reply(pause_(body.id));
@@ -193,7 +193,7 @@ var PUSH_ACTIONS = ['notify', 'saveToken', 'dropToken', 'testNotify'];
 
 /** Opening the /exec URL in a browser shows a health check. */
 function doGet() {
-  return reply({ ok: true, service: 'KSL Log Book alerts', firebase: !!serviceAccount_() });
+  return reply({ ok: true, service: 'KSL IT Service Request alerts', firebase: !!serviceAccount_() });
 }
 
 /* ── actions ───────────────────────────────────────────────────────── */

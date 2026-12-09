@@ -1,8 +1,8 @@
 {
   "id": "./it.html",
-  "name": "KSL Log Book IT Desk",
+  "name": "KSL IT Service Request IT Desk",
   "short_name": "KSL IT Desk",
-  "description": "The IT work queue for the KSL digital log book.",
+  "description": "The IT work queue for the KSL IT Service Request Form.",
   "start_url": "./it.html",
   "scope": "./",
   "display": "standalone",

@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   KSL Digital Log Book
+   KSL IT Service Request Form
    The request form, and the requests filed from this phone. Jobs live in
    Firebase (see store.js); an entry is only "saved" once the database has
    confirmed it. The one thing this phone remembers is which jobs it filed,
@@ -23,7 +23,7 @@ const I18N = {
   ms: {
     'nav.new': 'Entri Baru', 'nav.log': 'Buku Log',
     'form.kicker': 'Permohonan Servis', 'form.title': 'Apa yang anda perlukan? 👋',
-    'form.sub': 'Kira-kira seminit. Setiap entri disimpan terus ke buku log.',
+    'form.sub': 'Kira-kira seminit. Terus dihantar kepada pasukan IT.',
     'form.ticket': 'Tiket', 'form.auto': 'auto',
     'f.when': 'Bila ia berlaku?', 'f.now': 'Sekarang', 'f.date': 'Tarikh', 'f.time': 'Masa',
     'f.who': 'Siapa yang bertanya?', 'f.name': 'Nama pengguna', 'f.dept': 'Jabatan',

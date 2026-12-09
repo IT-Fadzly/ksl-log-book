@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   KSL Digital Log Book — the data layer
+   KSL IT Service Request Form — the data layer
    Every page talks to Firebase through this file and nothing else, so the
    shape of a job is decided in one place.
 

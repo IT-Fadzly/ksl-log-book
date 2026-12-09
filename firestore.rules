@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// KSL Digital Log Book — who may do what.
+// KSL IT Service Request Form — who may do what.
 // Paste this whole file into Firebase console → Firestore Database → Rules,
 // then press Publish. The app cannot get round these: they run on Google's
 // side, on every read and write.

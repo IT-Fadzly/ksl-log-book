@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   KSL Digital Log Book — push alerts and install-to-home-screen
+   KSL IT Service Request Form — push alerts and install-to-home-screen
    Shared by the IT Desk and the Admin page. Both pages carry the same
    Notifications panel (#push-status, #push-on, #push-off, #push-test,
    #push-state) and install row (#btn-install, #install-hint).
@@ -38,7 +38,7 @@ function mountPush(toast) {
         try {
           const reg = await pushReg();
           if (reg && Notification.permission === 'granted') {
-            await reg.showNotification(n.title || 'KSL Log Book', {
+            await reg.showNotification(n.title || 'KSL IT Service Request', {
               body: n.body || '', icon: 'assets/icons/icon-192.png',
               tag: p.data && p.data.id ? 'req-' + p.data.id : 'ksl', renotify: true
             });
