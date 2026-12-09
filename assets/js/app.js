@@ -21,7 +21,7 @@ let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light
 const I18N = {
   en: {},
   ms: {
-    'nav.new': 'Entri Baru', 'nav.log': 'Buku Log',
+    'nav.new': 'Entri Baru', 'nav.log': 'Senarai Permohonan',
     'form.kicker': 'Permohonan Servis', 'form.title': 'Apa yang anda perlukan? 👋',
     'form.sub': 'Kira-kira seminit. Terus dihantar kepada pasukan IT.',
     'form.ticket': 'Tiket', 'form.auto': 'auto',
