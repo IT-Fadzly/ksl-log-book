@@ -7,6 +7,12 @@
 <meta http-equiv="Cache-Control" content="no-store" />
 <title>KSL Log Book · IT Desk</title>
 <link rel="icon" href="assets/icon.svg" />
+<!-- installable on a phone, so iPhone can receive alerts from the Home Screen -->
+<link rel="manifest" href="it.webmanifest" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="KSL IT Desk" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -120,6 +126,27 @@ tailwind.config = {
     <p class="font-display text-lg font-semibold">Nothing in the queue</p>
     <p class="mt-1 text-[13px] text-subink">Every job here is done. New requests appear the moment they are filed.</p>
   </div>
+
+  <!-- new-request alerts on this phone, through Firebase -->
+  <div class="glass p-5">
+    <h3 class="chart-title">Notifications</h3>
+    <p class="chart-sub">A push to this phone each time a new request is filed</p>
+
+    <p id="push-status" class="mt-4 text-[13px] text-subink">Checking…</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <button id="push-on" class="btn-primary !py-2.5 !px-5">Turn on for this phone</button>
+      <button id="push-test" class="chip chip-ghost">Send test</button>
+      <button id="push-off" class="chip chip-ghost" hidden>Turn off here</button>
+      <span id="push-state" class="text-[12px] text-muted"></span>
+    </div>
+    <p class="mt-3 text-[11px] text-muted">Each phone turns alerts on for itself. On iPhone (iOS 16.4 or later) add this page to the Home Screen first and open it from there — Safari in a tab cannot receive pushes. A silenced phone shows the alert without a sound.</p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line/70 pt-4">
+      <span class="text-[13px] text-subink">Keep the IT Desk on the phone as an app:</span>
+      <button id="btn-install" class="chip chip-ghost" hidden>⤓ Install</button>
+      <span id="install-hint" class="text-[12px] text-muted">browser menu → <b>Add to Home Screen</b> (iPhone: Share → Add to Home Screen)</span>
+    </div>
+  </div>
 </main>
 
 
@@ -134,20 +161,21 @@ tailwind.config = {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
   /* Load the app with a fresh URL every time. The pages are meant to be
      uncached, and a fixed ?v= number only works if it is remembered to be
-     bumped — this cannot be forgotten. store.js goes first: the page uses it. */
+     bumped — this cannot be forgotten. They load in order: each one uses
+     the one before it. */
   (function () {
-    var t = Date.now();
-    var a = document.createElement('script');
-    a.src = 'assets/js/store.js?t=' + t;
-    a.onload = function () {
+    var t = Date.now(), files = ['store', 'push', 'it'];
+    (function next(i) {
+      if (i === files.length) return;
       var s = document.createElement('script');
-      s.src = 'assets/js/it.js?t=' + t;
+      s.src = 'assets/js/' + files[i] + '.js?t=' + t;
+      s.onload = function () { next(i + 1); };
       document.body.appendChild(s);
-    };
-    document.body.appendChild(a);
+    })(0);
   })();
 </script>
 </body>

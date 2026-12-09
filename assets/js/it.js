@@ -431,6 +431,9 @@ async function loadBrand() {
   if (row) row.classList.toggle('brand-center', s.logoPos === 'center');
 }
 
+/* alerts on this phone: the same panel as on the Admin page (push.js) */
+const alerts = KSL.mountPush(toast);
+
 $('#btn-signout').addEventListener('click', () => { if (confirm('Sign out of the IT Desk on this phone?')) KSL.signOut(); });
 
 /* ── boot ──────────────────────────────────────────────────────────── */
@@ -441,5 +444,6 @@ KSL.gate('it', (user, role) => {
   $('#admin-link').hidden = role !== 'admin';
   loadBrand();
   load();
+  alerts.load();
 });
 })();

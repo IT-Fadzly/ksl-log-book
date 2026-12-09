@@ -618,12 +618,12 @@ function notifySettings_() {
 function saveToken_(token, click) {
   token = String(token || '');
   if (!/^[\w:-]{20,4096}$/.test(token)) return { ok: false, error: 'That is not a Firebase token' };
+  var link = (click && /^https:\/\//.test(click)) ? String(click).slice(0, 300) : '';
   var list = tokens_().filter(function (x) { return x.t !== token; });
-  list.push({ t: token, at: new Date().toISOString() });
+  // each phone opens the page it turned alerts on from: IT Desk or Admin
+  list.push({ t: token, at: new Date().toISOString(), c: link });
   setTokens_(list);
-  if (click && /^https:\/\//.test(click)) {
-    PropertiesService.getScriptProperties().setProperty('fcmClick', String(click).slice(0, 500));
-  }
+  if (link) PropertiesService.getScriptProperties().setProperty('fcmClick', link);
   return notifySettings_();
 }
 
@@ -671,11 +671,12 @@ function push_(note) {
   if (!list.length) return { ok: false, error: 'No phone has turned alerts on yet' };
 
   var access = fcmAccess_(sa);
-  var click = PropertiesService.getScriptProperties().getProperty('fcmClick') || '';
-  var icon = click ? click.replace(/[^\/]*$/, 'assets/icons/icon-192.png') : '';
+  var fallback = PropertiesService.getScriptProperties().getProperty('fcmClick') || '';
   var url = 'https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send';
 
   var reqs = list.map(function (x) {
+    var click = x.c || fallback;
+    var icon = click ? click.replace(/[^\/]*$/, 'assets/icons/icon-192.png') : '';
     var webpush = {
       headers: { Urgency: note.urgent ? 'high' : 'normal' },
       notification: { tag: note.tag || 'ksl', renotify: true, requireInteraction: !!note.urgent }
