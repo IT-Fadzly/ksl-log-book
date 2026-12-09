@@ -133,8 +133,8 @@ $('#btn-tidy').addEventListener('click', async () => {
   btn.disabled = true;
   try {
     const all = await KSL.allJobs();
-    const changes = all.filter(r => r.department && !/^vendor\b/i.test(r.department.trim()))
-      .map(r => ({ id: r.id, from: r.department, to: deptGroup(r.department) }))
+    const changes = all.filter(r => r.department)
+      .map(r => ({ id: r.id, from: r.department, to: KSL.tidyDept(r.department) }))
       .filter(c => c.to && c.to !== c.from);
     if (!changes.length) { toast('All department names are already tidy'); return; }
     const sum = {};

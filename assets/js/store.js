@@ -107,11 +107,22 @@ function watchJobs(days, onRows, onError) {
 const DEPARTMENTS = ['IT', 'Finance', 'F&B', 'Sales', 'Kitchen', 'Marketing', 'Reservation',
                      'Front Office', 'Housekeeping', 'Security', 'Onsen Spa', 'HR', 'Maintenance', 'Receiving'];
 const DEPT_ALIAS  = { hsk: 'Housekeeping', 'house keeping': 'Housekeeping' };
+/* A company name typed in as the department (from before the Vendor
+   choice existed) is a vendor: "Impact Arrow Solution Sdn Bhd". */
+const isCompany = t => /\b(sdn\.?\s*bhd|bhd|berhad|plt|enterprise)\.?$/i.test(t);
 function deptGroup(d) {
   const t = String(d || '').trim();
-  if (/^vendor\b/i.test(t)) return 'Vendor';
+  if (/^vendor\b/i.test(t) || isCompany(t)) return 'Vendor';
   const k = t.toLowerCase();
   return DEPT_ALIAS[k] || DEPARTMENTS.find(x => x.toLowerCase() === k) || t;
+}
+/* The name a job should be stored under: Hsk → Housekeeping, and a bare
+   company name → "Vendor · <company>". Vendors already tagged stay as typed. */
+function tidyDept(d) {
+  const t = String(d || '').trim();
+  if (!t || /^vendor\b/i.test(t)) return t;
+  if (isCompany(t)) return 'Vendor · ' + t;
+  return deptGroup(t);
 }
 
 /* ── every job once, however old (admins) ─────────────────────────────── */
@@ -384,7 +395,7 @@ function why(err) {
 
 window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
-  DEPARTMENTS, deptGroup, allJobs, renameDepartments,
+  DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
   watchJobs, watchJob, getMedia, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,
   getSettings, saveSettings, getStaff, saveStaff,
