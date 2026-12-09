@@ -1,0 +1,147 @@
+/* ══════════════════════════════════════════════════════════════════════
+   KSL IT Service Request — professional theme.
+   Loaded after style.css and overrides it: a navy app bar, cool grey
+   surfaces, one corporate blue, square-ish corners, no floating colour,
+   no bounce. To go back to the old look, remove the pro.css link.
+   (Rules start with :root so they outrank Tailwind's own classes, which
+   the CDN injects after this file.)
+   ════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --surface: 243 245 248;      /* #f3f5f8  cool grey */
+  --panel:   255 255 255;
+  --line:    221 227 234;      /* #dde3ea */
+  --ink:      15  23  42;      /* slate-900 */
+  --subink:   51  65  85;      /* slate-700 */
+  --muted:   100 116 139;      /* slate-500 */
+
+  --accent:    #1f5eff;        /* corporate blue */
+  --accent-2:  #0b2545;        /* navy */
+  --accent-3:  #12a150;
+  --accent-ink:#ffffff;
+  --tint:      232 239 255;
+
+  --bar:       #0b2545;        /* app bar */
+  --bar-2:     #13315c;
+  --bar-ink:   #e8eef7;
+  --bar-muted: #9fb3cf;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / .06);
+  --shadow-md: 0 4px 16px -6px rgb(15 23 42 / .18);
+  --spring: ease;
+  --r: 8px;                    /* the one corner radius */
+}
+:root.dark {
+  --surface:  13  17  23;      /* #0d1117 */
+  --panel:    22  27  34;
+  --line:     48  54  61;
+  --ink:     230 237 243;
+  --subink:  173 186 199;
+  --muted:   125 133 144;
+  --accent:    #4c8dff;
+  --accent-ink:#ffffff;
+  --tint:      28  40  64;
+  --bar:       #010409;
+  --bar-2:     #161b22;
+}
+
+/* ── type ─────────────────────────────────────────────────────────── */
+:root body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: -.005em; }
+:root .font-display, :root .field-title, :root .chart-title, :root .stat-num,
+:root .btn-primary { font-family: 'Inter', system-ui, sans-serif; }
+:root .font-mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+:root .gradient-text { background: none; color: inherit; -webkit-text-fill-color: currentColor; }
+:root .tracking-\[\.22em\] { letter-spacing: .12em; }
+
+/* ── no decoration ────────────────────────────────────────────────── */
+:root .bg-stage, :root .corner-mark, :root .ping-dot, :root #confetti { display: none !important; }
+:root .shadow-glow { box-shadow: none; }
+
+/* ── corners: one radius everywhere ───────────────────────────────── */
+:root .rounded-2xl, :root .rounded-xl, :root .rounded-3xl, :root .rounded-lg { border-radius: var(--r); }
+:root .glass, :root .entry, :root .pager, :root .toast, :root #modal-card { border-radius: var(--r); }
+:root .entry.compact { border-radius: 6px; }
+:root .input, :root .sig-wrap { border-radius: 6px; }
+:root .chip, :root .tab-btn, :root .btn-primary, :root .btn-ghost,
+:root .mini-select, :root .icon-btn, :root .pager-btn, :root .segmented, :root .segmented button { border-radius: 6px; }
+:root .pill, :root .tab-badge { border-radius: 4px; }
+
+/* ── app bar ──────────────────────────────────────────────────────── */
+:root body > header {
+  background: var(--bar);
+  border-bottom: 3px solid var(--accent);
+  backdrop-filter: none;
+  color: var(--bar-ink);
+}
+:root body > header #brand-name { color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0; }
+:root body > header #brand-name .gradient-text { color: var(--bar-muted); font-weight: 500; }
+:root body > header .text-muted { color: var(--bar-muted); }
+:root body > header #brand-badge { background: #fff; color: var(--bar); border-radius: 6px; box-shadow: none; }
+:root body > header .icon-btn,
+:root body > header .chip {
+  background: transparent; border: 1px solid rgb(255 255 255 / .22); color: var(--bar-ink);
+}
+:root body > header .icon-btn:hover,
+:root body > header .chip:hover { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .45); color: #fff; transform: none; }
+:root body > header .tab-btn { color: var(--bar-muted); border-radius: 0; padding: .55rem .9rem; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+:root body > header .tab-btn:hover { background: transparent; color: #fff; }
+:root body > header .tab-btn.is-on { background: transparent; color: #fff; border-bottom-color: #fff; }
+:root body > header .tab-badge { background: rgb(255 255 255 / .14); color: #fff; }
+:root body > header .tab-btn.is-on .tab-badge { background: var(--accent); color: #fff; }
+:root body > header nav { padding-bottom: 0; }
+
+/* ── panels ───────────────────────────────────────────────────────── */
+:root .glass { border-color: rgb(var(--line)); box-shadow: var(--shadow-sm); }
+:root .field-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: rgb(var(--subink)); }
+:root .field-title::before { width: 3px; height: .9rem; border-radius: 0; }
+:root .chart-title { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+
+/* stat tiles: label on top, number, a coloured rule on the left */
+:root .stat { border-left: 3px solid var(--accent); }
+:root .stat:hover { transform: none; }
+:root .stat-label { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+:root .stat-num { font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; }
+
+/* ── controls ─────────────────────────────────────────────────────── */
+:root .input { border-width: 1px; background: rgb(var(--panel)); }
+:root .input:focus { box-shadow: 0 0 0 3px rgb(31 94 255 / .15); }
+:root .btn-primary {
+  box-shadow: none; font-weight: 600; font-size: 14.5px; padding: .8rem 1.25rem;
+}
+:root .btn-primary:hover { transform: none; box-shadow: none; filter: brightness(1.08); }
+:root .btn-ghost { border-width: 1px; padding: .8rem 1.25rem; font-size: 14.5px; }
+:root .btn-ghost:hover, :root .chip:hover, :root .icon-btn:hover { transform: none; }
+:root .chip { border-width: 1px; font-size: 13px; padding: .45rem .8rem; }
+:root .chip.is-on { animation: none; box-shadow: none; }
+:root .mini-select { border-width: 1px; }
+:root .segmented { border-width: 1px; padding: 3px; }
+:root .tab-btn:hover { background: rgb(var(--tint)); }
+
+/* ── lists ────────────────────────────────────────────────────────── */
+:root .entry { box-shadow: none; animation: none; }
+:root .entry:hover { transform: none; border-color: var(--accent); box-shadow: var(--shadow-sm); }
+:root .entry::before { top: 0; bottom: 0; width: 3px; border-radius: 0; }
+:root .entry.compact::before { top: 0; bottom: 0; width: 3px; }
+:root .list-compact { gap: 0; }
+:root .list-compact .entry.compact { border-radius: 0; margin-top: -1px; }
+:root .list-compact .entry.compact:first-child { border-radius: 6px 6px 0 0; margin-top: 0; }
+:root .list-compact .entry.compact:last-child { border-radius: 0 0 6px 6px; }
+:root .list-compact .entry.compact:only-child { border-radius: 6px; }
+:root .list-compact .entry.compact:hover { position: relative; z-index: 1; }
+:root .pill { font-weight: 600; letter-spacing: .02em; }
+
+/* charts: flatter bars */
+:root .wk-bar { border-radius: 3px 3px 0 0; animation: none; }
+:root .bar-track, :root .bar-fill { border-radius: 2px; }
+:root .bar-fill { animation: none; }
+:root .stack > span { border-radius: 2px; }
+
+/* ── motion: quick and plain ──────────────────────────────────────── */
+:root .view { animation: none; }
+:root #modal.is-open #modal-card { animation: fade .15s ease; }
+:root .toast { animation-duration: .2s; }
+
+/* a search box with an icon keeps its text clear of the icon */
+:root .input.pl-9 { padding-left: 2.25rem; }
+/* a hidden field stays hidden, whichever stylesheet loads last */
+.fl.hidden { display: none; }

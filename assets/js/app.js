@@ -22,7 +22,7 @@ const I18N = {
   en: {},
   ms: {
     'nav.new': 'Entri Baru', 'nav.log': 'Senarai Permohonan',
-    'form.kicker': 'Permohonan Servis', 'form.title': 'Apa yang anda perlukan? 👋',
+    'form.kicker': 'Permohonan Servis', 'form.title': 'Apa yang anda perlukan?',
     'form.sub': 'Kira-kira seminit. Terus dihantar kepada pasukan IT.',
     'form.ticket': 'Tiket', 'form.auto': 'auto',
     'f.when': 'Bila ia berlaku?', 'f.now': 'Sekarang', 'f.date': 'Tarikh', 'f.time': 'Masa',
@@ -91,7 +91,7 @@ function celebrate() {
 function applyTheme() {
   document.documentElement.classList.toggle('dark', theme === 'dark');
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#17161c' : '#faf7f4';
+  if (meta) meta.content = theme === 'dark' ? '#010409' : '#0b2545';
 }
 $('#btn-theme').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(); buzz(); });
 $('#btn-lang').addEventListener('click', () => {
