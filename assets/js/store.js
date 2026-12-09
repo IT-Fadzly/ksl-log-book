@@ -26,15 +26,16 @@
 const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbxPV4MGVgnW8637PxZqOxkA14TJKuD3UFisIgZqHxqwZAdLOojmzTNtIVF7cBPaW3VRsA/exec';
 
 if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
-/* ── theme: light, dark, pink or yellow, remembered on this phone ─────
+/* ── theme: light, dark, pink or matrix, remembered on this phone ─────
    Every page reads the same choice. With none saved, the phone's own
    dark-mode setting decides between light and dark. */
-const THEMES = ['light', 'dark', 'pink', 'yellow'];
-const COLOURS = ['pink', 'yellow'];          // the colour modes, each with its own button
-const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', yellow: '#0b1d52' };
+const THEMES = ['light', 'dark', 'pink', 'matrix'];
+const COLOURS = ['pink', 'matrix'];          // the colour modes, each with its own button
+const THEME_BAR = { light: '#0b2545', dark: '#010409', pink: '#000000', matrix: '#000000' };
 function getTheme() {
   let t = '';
   try { t = localStorage.getItem('ksl-theme') || ''; } catch (ignore) {}
+  if (t === 'yellow') t = 'matrix';            // yellow mode became matrix mode
   if (THEMES.includes(t)) return t;
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
@@ -43,6 +44,57 @@ function paintTheme(t) {
   THEMES.forEach(x => { if (x !== 'light') el.classList.toggle(x, t === x); });
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = THEME_BAR[t];
+  codeRain(t === 'matrix');
+}
+
+/* Matrix mode's falling green code: one canvas behind the page, drawn about
+   18 times a second, paused while the page is hidden, and still (one frame)
+   for anyone whose phone asks for less motion. */
+let rain = null;
+function codeRain(on) {
+  if (!on) { if (rain) { cancelAnimationFrame(rain.raf); rain.cv.remove(); rain = null; } return; }
+  if (rain) return;
+  const start = () => {
+    if (rain || !document.documentElement.classList.contains('matrix')) return;
+    const cv = document.createElement('canvas');
+    cv.id = 'matrix-rain'; cv.setAttribute('aria-hidden', 'true');
+    document.body.prepend(cv);
+    const ctx = cv.getContext('2d');
+    const glyphs = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789KSL<>/=+*';
+    const size = 16;
+    let cols = [], w = 0, h = 0;
+    const fit = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = innerWidth; h = innerHeight;
+      cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Array.from({ length: Math.ceil(w / size) }, () => (Math.random() * 1.3 - .3) * h / size);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    };
+    const frame = () => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)'; ctx.fillRect(0, 0, w, h);
+      ctx.font = size + 'px "IBM Plex Mono", monospace';
+      cols.forEach((y, i) => {
+        const ch = glyphs[(Math.random() * glyphs.length) | 0];
+        ctx.fillStyle = Math.random() < .04 ? '#d4ffe0' : '#00ff41';
+        ctx.fillText(ch, i * size, y * size);
+        cols[i] = (y * size > h && Math.random() > .975) ? 0 : y + 1;
+      });
+    };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rain = { cv, raf: 0 };
+    fit(); addEventListener('resize', fit);
+    if (still) { for (let i = 0; i < 60; i++) frame(); return; }
+    let last = 0;
+    const loop = ts => {
+      if (!rain) return;
+      rain.raf = requestAnimationFrame(loop);
+      if (document.hidden || ts - last < 55) return;
+      last = ts; frame();
+    };
+    rain.raf = requestAnimationFrame(loop);
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 }
 function setTheme(t) {
   if (!THEMES.includes(t)) t = 'light';
@@ -66,7 +118,7 @@ function toggleColour(c) {
 const togglePink = () => toggleColour('pink');
 const toggleDark = () => setTheme(getTheme() === 'dark' ? 'light' : 'dark');
 
-/* The colour buttons (data-colour="pink" / "yellow") and light/dark, on
+/* The colour buttons (data-colour="pink" / "matrix") and light/dark, on
    whichever page has them. */
 function bindThemeButtons() {
   const colourBtns = [...document.querySelectorAll('[data-colour]')];

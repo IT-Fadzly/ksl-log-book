@@ -307,117 +307,124 @@
   :root .hdr-wrap .pink-btn:not(.pink-btn-compact) { width: auto; padding: 0 .7rem; }
 }
 
-/* ── yellow mode: race-bike blue, white and yellow ────────────────────
-   Racing blue and white like the bike, yellow for what matters. Headings
-   are yellow letters with a blue edge, a thin white line and a dark drop,
-   like a race number. Panels are white; the background is blue with white
-   livery stripes. */
-:root.yellow {
-  color-scheme: light;
-  --surface:  21  56 156;      /* #15389c racing blue */
-  --panel:   255 255 255;
-  --line:    196 210 240;
-  --ink:      13  32  84;      /* #0d2054 navy text */
-  --subink:   38  60 120;
-  --muted:    92 110 160;
-  --accent:    #1f4fd1;
-  --accent-2:  #e8f20e;
-  --accent-ink:#ffffff;
-  --tint:     230 237 255;
-  --blue:      #1f4fd1;
-  --navy:      #0b1d52;
-  --yel:       #eef71a;
-  --bar:       #0b1d52;
-  --bar-ink:   #ffffff;
-  --bar-muted: #b8c7f0;
-  --c-blue:   #1f6fd6;
-  --c-orange: #e0611f;
-  --c-aqua:   #0f9d6c;
-  --c-yellow: #c08a00;
-  --c-red:    #d63a3a;
-  /* yellow letters: blue edge, thin white line, dark drop */
-  --race-text:
-     1.5px 0 0 var(--blue), -1.5px 0 0 var(--blue), 0 1.5px 0 var(--blue), 0 -1.5px 0 var(--blue),
-     1.1px 1.1px 0 var(--blue), -1.1px -1.1px 0 var(--blue), 1.1px -1.1px 0 var(--blue), -1.1px 1.1px 0 var(--blue),
-     3px 0 0 #fff, -3px 0 0 #fff, 0 3px 0 #fff, 0 -3px 0 #fff,
-     2.2px 2.2px 0 #fff, -2.2px -2.2px 0 #fff, 2.2px -2.2px 0 #fff, -2.2px 2.2px 0 #fff,
-     4.5px 4.5px 0 var(--navy);
-  --shadow-sm: 0 2px 0 rgb(11 29 82 / .25);
-  --shadow-md: 0 10px 30px -10px rgb(11 29 82 / .5);
+/* ── matrix mode: green code on black ─────────────────────────────────
+   Black screen, green code raining behind (drawn by store.js), neon green
+   letters in a terminal font, panels framed in glowing green. Status
+   colours stay distinct so Waiting, Running and Done still read apart. */
+:root.matrix {
+  color-scheme: dark;
+  --surface:   0   0   0;
+  --panel:     0  10   2;
+  --line:      0 255  65;
+  --ink:     120 255 140;      /* bright green text */
+  --subink:   80 230 110;
+  --muted:    40 170  75;
+  --accent:    #00ff41;
+  --accent-2:  #39ff14;
+  --accent-ink:#001a06;
+  --tint:      0  40  12;
+  --green:     #00ff41;
+  --bar:       #000;
+  --bar-ink:   #00ff41;
+  --bar-muted: #1fb84a;
+  --c-blue:   #4fd8ff;
+  --c-orange: #ffb347;
+  --c-aqua:   #00ff41;
+  --c-yellow: #f4ff52;
+  --c-red:    #ff5c5c;
+  --glow-strong: 0 0 2px #caffd6, 0 0 6px #00ff41, 0 0 14px #00ff41, 0 0 26px #00b82e;
+  --glow-soft: 0 0 4px rgb(0 255 65 / .55);
+  --frame: 0 0 0 1px rgb(0 255 65 / .85), 0 0 12px rgb(0 255 65 / .45), inset 0 0 14px rgb(0 255 65 / .10);
+  --shadow-sm: none;
+  --shadow-md: 0 0 30px rgb(0 255 65 / .25);
 }
-:root.yellow body { background: rgb(var(--surface)); }
-:root.yellow .bg-stage { display: block !important; background:
-  linear-gradient(118deg, transparent 0 58%, rgb(255 255 255 / .92) 58% 61%, transparent 61% 64%, rgb(238 247 26 / .9) 64% 65.2%, transparent 65.2%),
-  linear-gradient(170deg, #1f4fd1 0%, #15389c 45%, #0b1d52 100%); }
-:root.yellow .aurora { display: none; }
-:root.yellow #gate { background: linear-gradient(170deg, #1f4fd1, #0b1d52) !important; }
-
-/* panels: white, blue edge, a yellow stripe on top */
-:root.yellow .glass, :root.yellow .pager {
-  background: #fff; border: 2px solid var(--navy);
-  box-shadow: inset 0 4px 0 var(--yel), 4px 4px 0 var(--navy);
+:root.matrix body, :root.matrix .font-display, :root.matrix .field-title, :root.matrix .chart-title,
+:root.matrix .stat-num, :root.matrix .btn-primary {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
 }
-:root.yellow .entry { background: #fff; border-color: var(--line); }
-:root.yellow .entry:hover { border-color: var(--blue); box-shadow: 3px 3px 0 var(--navy); }
-:root.yellow .stat { border-left: 4px solid var(--yel); }
-:root.yellow #modal-card, :root.yellow .toast { background: #fff; border: 2px solid var(--navy); box-shadow: inset 0 4px 0 var(--yel), 6px 6px 0 var(--navy); }
+:root.matrix body { background: #000; color: rgb(var(--ink)); text-shadow: var(--glow-soft); }
+:root.matrix .bg-stage { display: none !important; }
+:root.matrix .aurora { display: none; }
+:root.matrix #matrix-rain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .7; }
+:root.matrix #gate { background: rgb(0 0 0 / .88) !important; }
 
-/* app bar: navy, a white and a yellow line under it */
-:root.yellow body > header { background: var(--navy); border-bottom: 3px solid #fff; box-shadow: 0 3px 0 var(--yel); }
-:root.yellow body > header #brand-name { color: var(--yel); font-style: italic; font-weight: 800; }
-:root.yellow body > header #brand-name .gradient-text { color: #fff; }
-:root.yellow body > header #brand-badge { background: var(--yel); color: var(--navy); box-shadow: inset 0 0 0 2px var(--blue), 0 0 0 2px #fff; }
-:root.yellow body > header .icon-btn, :root.yellow body > header .chip { background-color: transparent; border: 1px solid rgb(255 255 255 / .45); color: #fff; }
-:root.yellow body > header .icon-btn:hover, :root.yellow body > header .chip:hover { background: rgb(255 255 255 / .12); border-color: #fff; color: #fff; }
-:root.yellow body > header .tab-btn { color: #b8c7f0; }
-:root.yellow body > header .tab-btn.is-on { color: #fff; border-bottom-color: var(--yel); }
-:root.yellow body > header .tab-btn.is-on .tab-badge { background: var(--yel); color: var(--navy); }
-:root.yellow body > nav { background: var(--navy); border-top: 3px solid #fff; }
-:root.yellow .bnav { color: #b8c7f0; }
-:root.yellow .bnav.is-on { color: var(--yel); }
-:root.yellow .bnav.is-on::after { background: var(--yel); }
-
-/* race-number headings */
-:root.yellow h2, :root.yellow .stat-num {
-  color: var(--yel); font-style: italic; font-weight: 800; letter-spacing: .01em;
-  text-shadow: var(--race-text);
+/* panels: near-black glass, framed in glowing green */
+:root.matrix .glass, :root.matrix .entry, :root.matrix .pager {
+  background: rgb(0 8 2 / .86); border-color: transparent; box-shadow: var(--frame);
 }
-:root.yellow h3, :root.yellow .field-title, :root.yellow .chart-title {
-  font-style: italic; font-weight: 800; color: var(--navy);
+:root.matrix .entry:hover { box-shadow: 0 0 0 1px #7dff9b, 0 0 18px rgb(0 255 65 / .7); }
+:root.matrix .list-compact .entry.compact { margin-top: 6px; border-radius: 4px; }
+:root.matrix .list-compact .entry.compact:first-child { margin-top: 0; }
+:root.matrix #modal-card, :root.matrix .toast { background: #000; border-color: #00ff41; box-shadow: var(--frame), var(--shadow-md); }
+:root.matrix .stat { border-left-color: #00ff41; }
+:root.matrix .glass, :root.matrix .entry, :root.matrix .input, :root.matrix .chip,
+:root.matrix .btn-primary, :root.matrix .btn-ghost, :root.matrix .mini-select { border-radius: 3px; }
+
+/* app bar: black, green letters, a glowing green line */
+:root.matrix body > header { background: rgb(0 0 0 / .92); border-bottom: 1px solid #00ff41; box-shadow: 0 0 14px rgb(0 255 65 / .55); }
+:root.matrix body > header #brand-badge { background: #000; color: #00ff41; box-shadow: var(--frame); }
+:root.matrix body > header .icon-btn, :root.matrix body > header .chip { background: transparent; border: 1px solid rgb(0 255 65 / .6); color: #00ff41; }
+:root.matrix body > header .icon-btn:hover, :root.matrix body > header .chip:hover { background: rgb(0 255 65 / .12); border-color: #00ff41; color: #caffd6; }
+:root.matrix body > header .tab-btn { color: #1fb84a; }
+:root.matrix body > header .tab-btn.is-on { color: #00ff41; border-bottom-color: #00ff41; }
+:root.matrix body > header .tab-btn.is-on .tab-badge { background: #00ff41; color: #000; }
+:root.matrix body > nav { background: rgb(0 0 0 / .94); border-top: 1px solid #00ff41; box-shadow: 0 0 14px rgb(0 255 65 / .45); }
+:root.matrix .bnav { color: #1fb84a; }
+:root.matrix .bnav.is-on { color: #00ff41; }
+:root.matrix .bnav.is-on::after { background: #00ff41; box-shadow: 0 0 8px #00ff41; }
+
+/* neon letters: strong on headings, numbers and the title */
+:root.matrix h1, :root.matrix h2, :root.matrix h3, :root.matrix #brand-name,
+:root.matrix .field-title, :root.matrix .chart-title, :root.matrix .stat-num,
+:root.matrix .wk-val, :root.matrix .text-neon, :root.matrix .bnav.is-on {
+  color: #7dff9b; text-shadow: var(--glow-strong);
 }
-:root.yellow .field-title::before { background: var(--yel); width: 6px; transform: skewX(-18deg); box-shadow: 0 0 0 1.5px var(--blue); }
-:root.yellow .text-neon { color: var(--blue); }
+:root.matrix #brand-name .gradient-text { color: #00ff41; }
+:root.matrix h2::before { content: '> '; color: #00ff41; }
+:root.matrix h2::after { content: '_'; margin-left: .1em; animation: mx-blink 1.1s steps(1) infinite; }
+@keyframes mx-blink { 50% { opacity: 0; } }
+:root.matrix .field-title::before { background: #00ff41; box-shadow: 0 0 8px #00ff41; }
 
-/* type-in boxes and small controls */
-:root.yellow .input { background: #fff; border: 2px solid #c4d2f0; }
-:root.yellow .input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(238 247 26 / .9); }
-:root.yellow .fl .input:focus ~ .fl-label { color: var(--blue); }
-:root.yellow .chip, :root.yellow .btn-ghost, :root.yellow .mini-select { background-color: #fff; border: 2px solid #c4d2f0; color: var(--navy); }
-:root.yellow .chip:hover, :root.yellow .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
-:root.yellow .segmented { background: #f1f5ff; border: 2px solid #c4d2f0; }
-:root.yellow .segmented button.is-on { background: var(--navy); color: #fff; box-shadow: none; }
-:root.yellow .segmented button[data-pri="High"].is-on     { color: #ffb37a; }
-:root.yellow .segmented button[data-pri="Critical"].is-on { color: #ff9a9a; }
-:root.yellow .segmented button[data-pri="Low"].is-on      { color: #8ff0c6; }
+/* type-in boxes: black, green frame, green text */
+:root.matrix .input { background: #000; border: 1px solid rgb(0 255 65 / .55); color: #b6ffc6; text-shadow: none; }
+:root.matrix .input:focus { border-color: #00ff41; box-shadow: 0 0 0 1px #00ff41, 0 0 14px rgb(0 255 65 / .6); }
+:root.matrix .fl-label { color: #1fb84a; text-shadow: none; }
+:root.matrix .fl .input:focus ~ .fl-label { color: #00ff41; }
+:root.matrix .input::placeholder { color: #138a33; }
+:root.matrix select.input option, :root.matrix .mini-select option { background: #000; color: #00ff41; }
+:root.matrix input[type="date"]::-webkit-calendar-picker-indicator,
+:root.matrix input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1) sepia(1) saturate(8) hue-rotate(70deg); }
 
-/* buttons: yellow with blue letters and a navy drop */
-:root.yellow .btn-primary, :root.yellow .chip.is-on, :root.yellow .bg-neon {
-  background: var(--yel); border: 2px solid var(--blue); color: var(--navy);
-  box-shadow: 3px 3px 0 var(--navy);
+/* small controls */
+:root.matrix .chip, :root.matrix .btn-ghost, :root.matrix .mini-select { background-color: transparent; border: 1px solid rgb(0 255 65 / .55); color: #00ff41; }
+:root.matrix .chip:hover, :root.matrix .btn-ghost:hover { background-color: rgb(0 255 65 / .12); border-color: #00ff41; color: #caffd6; }
+:root.matrix .segmented { background: #000; border: 1px solid rgb(0 255 65 / .55); }
+:root.matrix .segmented button { color: #1fb84a; }
+:root.matrix .segmented button.is-on { background: rgb(0 255 65 / .16); color: #b6ffc6; box-shadow: 0 0 0 1px #00ff41; }
+:root.matrix .segmented button[data-pri="High"].is-on     { color: var(--c-orange); }
+:root.matrix .segmented button[data-pri="Critical"].is-on { color: var(--c-red); }
+:root.matrix .tab-badge { background: rgb(0 255 65 / .18); color: #00ff41; }
+
+/* what you press: solid green with black letters */
+:root.matrix .btn-primary, :root.matrix .chip.is-on, :root.matrix .bg-neon {
+  background: #00ff41; border-color: #00ff41; color: #000; text-shadow: none;
+  box-shadow: 0 0 14px rgb(0 255 65 / .7);
 }
-:root.yellow .btn-primary { font-style: italic; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-:root.yellow .btn-primary:hover { filter: brightness(1.04); }
-:root.yellow .progress-ring { background: conic-gradient(var(--blue) calc(var(--p) * 1%), #e3eaff 0); }
-:root.yellow .sig-wrap { border: 2px solid #c4d2f0; }
-:root.yellow .wk-bar, :root.yellow .bar-fill { background: var(--blue); box-shadow: inset 0 3px 0 var(--yel); }
-:root.yellow .bar-track { background: #e3eaff; }
-:root.yellow .tab-badge { background: var(--navy); color: var(--yel); }
-:root.yellow ::selection { background: var(--yel); color: var(--navy); }
+:root.matrix .btn-primary { letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
+:root.matrix .btn-primary:hover { filter: brightness(1.1); box-shadow: 0 0 22px rgb(0 255 65 / .95); }
+:root.matrix .progress-ring { background: conic-gradient(#00ff41 calc(var(--p) * 1%), rgb(0 255 65 / .14) 0); filter: drop-shadow(0 0 6px rgb(0 255 65 / .6)); }
+:root.matrix .progress-ring::before { background: #000; }
+:root.matrix .sig-wrap { border: 1px solid #00ff41; box-shadow: 0 0 10px rgb(0 255 65 / .5); }
+:root.matrix .wk-bar, :root.matrix .bar-fill { background: #00ff41; box-shadow: 0 0 10px rgb(0 255 65 / .7); }
+:root.matrix .bar-track { background: rgb(0 255 65 / .1); }
+:root.matrix .wk-axis { background: rgb(0 255 65 / .4); }
+:root.matrix ::selection { background: #00ff41; color: #000; }
+:root.matrix .pink-btn, :root.matrix .chip.is-on, :root.matrix #brand-badge, :root.matrix .sig-wrap { text-shadow: none; }
 
-/* the yellow button: yellow, blue edge, white ring */
-.yellow-btn { color: #0b1d52; background: #eef71a; box-shadow: inset 0 0 0 2px #1f4fd1, 0 0 0 1.5px #fff; }
-:root.yellow .yellow-btn { background: #0b1d52; color: #eef71a; box-shadow: inset 0 0 0 2px #eef71a, 0 0 0 1.5px #fff; }
-:root.pink .yellow-btn { background: #eef71a; color: #0b1d52; box-shadow: inset 0 0 0 2px #1f4fd1; }
+/* the Matrix button: black, green frame, green >_ */
+.matrix-btn { color: #00ff41; background: #000; box-shadow: 0 0 0 1.5px #00ff41, 0 0 10px rgb(0 255 65 / .55); font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+:root.matrix .matrix-btn { background: #00ff41; color: #000; box-shadow: 0 0 14px rgb(0 255 65 / .9); }
+:root.pink .matrix-btn { background: #000; color: #00ff41; }
 
 /* ── layout fixes for phones ──────────────────────────────────────────
    iPhone Safari gives date and time boxes a minimum width of their own and
@@ -457,3 +464,7 @@
   :root .entry.compact .ent-top { gap: .3rem; }
   :root .entry.compact { padding-left: .8rem; padding-right: .6rem; }
 }
+/* the terminal font is wider: the IT Desk tabs close up a little in matrix mode */
+@media (max-width: 400px) { :root.matrix #tab-group button { font-size: 11px; padding: .5rem .3rem; letter-spacing: -.02em; } }
+:root.matrix #ticket-id { font-size: 13px; letter-spacing: -.02em; }
+:root.matrix .glass, :root.matrix .entry, :root.matrix .pager { background: rgb(0 8 2 / .8); }
