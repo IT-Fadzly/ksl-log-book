@@ -27,7 +27,7 @@ const I18N = {
     'form.ticket': 'Tiket', 'form.auto': 'auto',
     'f.when': 'Bila ia berlaku?', 'f.now': 'Sekarang', 'f.date': 'Tarikh', 'f.time': 'Masa',
     'f.who': 'Siapa yang bertanya?', 'f.name': 'Nama pengguna', 'f.dept': 'Jabatan',
-    'f.other': 'Lain-lain…', 'f.othername': 'Taip nama jabatan',
+    'f.vendor': 'Vendor', 'f.vendorname': 'Nama vendor (syarikat)',
     'f.what': 'Apa masalahnya?', 'f.cat': 'Kategori', 'f.pri': 'Keutamaan', 'f.req': 'Permohonan pengguna',
     'f.reqhint': 'Terangkan isu atau aktiviti', 'f.photo': 'Bukti gambar (pilihan)',
     'f.capture': 'Ambil gambar', 'f.remove': 'Buang',
@@ -263,15 +263,17 @@ $('#pri-group').addEventListener('click', e => {
   $$('#pri-group button').forEach(c => c.classList.toggle('is-on', c === b));
   priority = b.dataset.pri; buzz();
 });
-/** "Other…" is not a department — it is a request to name one. */
-const OTHER = '__other';
-const chosenDept = () =>
-  form.department.value === OTHER ? form.departmentOther.value.trim() : form.department.value;
+/** A vendor is filed as "Vendor · <company>", so every report can still
+    group all vendors together while keeping which company it was. */
+const VENDOR = '__vendor';
+const chosenDept = () => form.department.value === VENDOR
+  ? (form.vendorName.value.trim() ? 'Vendor · ' + form.vendorName.value.trim() : '')
+  : form.department.value;
 
 form.department.addEventListener('change', () => {
-  const other = form.department.value === OTHER;
-  $('#dept-other-wrap').classList.toggle('hidden', !other);
-  if (other) form.departmentOther.focus(); else form.departmentOther.value = '';
+  const vendor = form.department.value === VENDOR;
+  $('#vendor-wrap').classList.toggle('hidden', !vendor);
+  if (vendor) form.vendorName.focus(); else form.vendorName.value = '';
   updateProgress();
 });
 
@@ -394,10 +396,10 @@ form.addEventListener('submit', async e => {
   let bad = null;
   fields.forEach(f => { const empty = !f.value.trim(); markBad(f, empty); if (empty && !bad) bad = f; });
   if (bad) { bad.focus(); bad.scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast('Please complete the required fields.', 'err'); }
-  if (form.department.value === OTHER && !form.departmentOther.value.trim()) {
-    markBad(form.departmentOther, true);
-    form.departmentOther.focus();
-    return toast('Type the department name.', 'err');
+  if (form.department.value === VENDOR && !form.vendorName.value.trim()) {
+    markBad(form.vendorName, true);
+    form.vendorName.focus();
+    return toast('Type the vendor name.', 'err');
   }
   if (!category) return toast('Pick a category.', 'err');
   if (!hasInk()) { $('.sig-wrap').scrollIntoView({ block: 'center', behavior: 'smooth' }); return toast('Signature is required.', 'err'); }
@@ -437,7 +439,7 @@ $('#btn-reset').addEventListener('click', () => { resetForm(); toast('Form clear
 
 function resetForm() {
   form.reset();
-  $('#dept-other-wrap').classList.add('hidden');
+  $('#vendor-wrap').classList.add('hidden');
   strokes = []; redrawPad();
   photoData = ''; $('#photo-wrap').classList.replace('flex', 'hidden');
   category = ''; $$('#cat-group .chip').forEach(c => c.classList.remove('is-on'));

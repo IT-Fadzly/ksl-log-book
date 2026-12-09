@@ -13,6 +13,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 const DEPARTMENTS = ['IT', 'Finance', 'F&B', 'Sales', 'Kitchen', 'Marketing', 'Reservation',
                      'Front Office', 'Housekeeping', 'Security', 'Onsen Spa', 'HR', 'Maintenance', 'Receiving'];
+/* Reports group departments: a short or differently-typed name counts with
+   its department, and every vendor ("Vendor · <company>") counts as Vendor.
+   The jobs themselves keep exactly what was typed. */
+const DEPT_ALIAS  = { hsk: 'Housekeeping', 'house keeping': 'Housekeeping' };
+function deptGroup(d) {
+  const t = String(d || '').trim();
+  if (/^vendor\b/i.test(t)) return 'Vendor';
+  const k = t.toLowerCase();
+  return DEPT_ALIAS[k] || DEPARTMENTS.find(x => x.toLowerCase() === k) || t;
+}
 const CATEGORIES  = ['Hardware', 'Software', 'System', 'Network', 'Access', 'Maintenance', 'Other'];
 const PRIORITIES  = ['Low', 'Medium', 'High', 'Critical'];
 const STATUSES    = ['Open', 'In Progress', 'On Hold', 'Resolved'];
@@ -112,7 +122,7 @@ function load() {
     $('#s-total-foot').textContent = days ? `last ${days} days + open jobs` : 'all time';
     $('#state').textContent = `${rows.length} jobs`;
     const keep = $('#f-dept').value;
-    const depts = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
+    const depts = [...new Set(rows.map(r => deptGroup(r.department)).filter(Boolean))].sort();
     $('#f-dept').innerHTML = '<option value="">All departments</option>' +
       depts.map(d => `<option${d === keep ? ' selected' : ''}>${esc(d)}</option>`).join('');
     render();
@@ -225,7 +235,7 @@ function renderStats() {
     </div>`).join('');
 
   const byDept = {};
-  rows.forEach(r => { byDept[r.department] = (byDept[r.department] || 0) + 1; });
+  rows.forEach(r => { const d = deptGroup(r.department); byDept[d] = (byDept[d] || 0) + 1; });
   const dRows = Object.entries(byDept).sort((a, b) => b[1] - a[1]);
   const dMax = Math.max(1, ...dRows.map(r => r[1]));
   $('#chart-dept').innerHTML = dRows.length ? dRows.map(([d, n], i) => `
@@ -245,7 +255,7 @@ function renderStats() {
     `<span class="lg-item"><span class="lg-swatch" style="background:${ST_COLOR[c.k]}"></span>${c.k} <b class="font-mono text-ink">${c.n}</b></span>`).join('');
 
   $('#stat-table').innerHTML = dRows.length ? dRows.map(([d, n]) => {
-    const o = rows.filter(r => r.department === d && r.status !== 'Resolved').length;
+    const o = rows.filter(r => deptGroup(r.department) === d && r.status !== 'Resolved').length;
     return `<tr class="border-b border-line/60">
       <td class="py-2 pr-4">${esc(d)}</td><td class="py-2 pr-4 font-mono">${n}</td>
       <td class="py-2 pr-4 font-mono">${o}</td><td class="py-2 font-mono">${n - o}</td></tr>`;
@@ -290,7 +300,7 @@ function visible() {
   const st = $('#f-status').value, dp = $('#f-dept').value;
   const from = $('#f-from').value, to = $('#f-to').value;   // yyyy-mm-dd sorts as text
   return rows.filter(r =>
-    (!st || r.status === st) && (!dp || r.department === dp) &&
+    (!st || r.status === st) && (!dp || deptGroup(r.department) === dp) &&
     (!from || (r.date && r.date >= from)) && (!to || (r.date && r.date <= to)) &&
     (!q || [r.ticket, r.name, r.department, r.request, r.category].join(' ').toLowerCase().includes(q))
   );
