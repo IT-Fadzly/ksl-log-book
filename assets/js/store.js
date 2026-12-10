@@ -456,13 +456,27 @@ function clockButtons(r) {
   return `<button data-act="c-pause" class="chip chip-ghost ${big}">Hold ${D_PAUSE}</button>${fin}`;
 }
 
+/* How long each part took: waiting for IT, working, on hold, and the whole
+   time from Start to Finish. Hold time is never counted as work. */
+function timesOf(r) {
+  const out = [], ms = t => Date.parse(t || '') || 0;
+  const filed = r.createdMs || ms(r.created), start = ms(r.startedAt), end = ms(r.finishedAt) || Date.now();
+  if (filed && start >= filed) out.push(['Waited for IT', humanDur(start - filed)]);
+  if (!start) { if (filed) out.push(['Waiting for IT', humanDur(Date.now() - filed) + ' so far']); return out; }
+  const held = Number(r.heldMs || 0) + (r.pausedAt && !r.finishedAt ? Date.now() - ms(r.pausedAt) : 0);
+  out.push(['Time worked', r.finishedAt && r.duration ? r.duration : humanDur(Math.max(0, end - start - held))]);
+  if (held >= 60000) out.push(['On hold', humanDur(held)]);
+  out.push([r.finishedAt ? 'Start to finish' : 'Started', r.finishedAt ? humanDur(end - start) : humanDur(end - start) + ' ago']);
+  return out;
+}
+
 function detailHTML(r, buttons = '', withClock = false) {
   const e = escH, pc = D_PRI[r.priority] || 'var(--accent)';
   const label = t => `<p class="mb-1 text-[11px] uppercase tracking-wider text-muted">${t}</p>`;
   const facts = [
     ['Name', r.name], ['Department', r.department], ['Category', r.category], ['Priority', r.priority],
     ['Status', r.status], ['Date', `${r.date} ${r.time}`],
-    r.duration ? ['Time worked', r.duration] : null,
+    ...timesOf(r),
     r.device ? ['Sent from', r.device] : null
   ].filter(f => f && String(f[1] || '').trim());
   return `
