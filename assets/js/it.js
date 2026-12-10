@@ -418,9 +418,18 @@ function askNote(r) {
 async function openDetail(id) {
   const r = rows.find(x => x.id === id); if (!r) return;
   if (KSL.needsMedia(r)) { await fetchMedia([r.id]); applyMedia([r]); }
-  $('#modal-card').innerHTML = KSL.detailHTML(r, '<button data-act="d-print" class="chip chip-ghost">Print</button>');
+  $('#modal-card').innerHTML = KSL.detailHTML(r, '<button data-act="d-print" class="chip chip-ghost">Print</button>', true);
   $('#modal').classList.add('is-open');
+  $('#modal').dataset.id = r.id;
 }
+/* Start / Hold / Resume / Finish from the details window: the same steps as
+   the card's buttons, then the window shows the job as it is now. */
+$('#modal').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act^="c-"]'); if (!b) return;
+  const r = rows.find(x => x.id === $('#modal').dataset.id); if (!r) return;
+  await act(b.dataset.act.slice(2), r, b);
+  if (rows.some(x => x.id === r.id)) openDetail(r.id);
+});
 const closeDetail = () => { if (!askResolve) $('#modal').classList.remove('is-open'); };
 $('#modal').addEventListener('click', e => {
   if (e.target === $('#modal') || e.target.closest('[data-act="close"]')) closeDetail();
@@ -439,10 +448,15 @@ $('#list').addEventListener('click', async e => {
   const r = rows.find(x => x.id === b.dataset.id); if (!r) return;
 
   if (b.dataset.act === 'zoom') { b.classList.toggle('max-h-28'); return; }
+  return act(b.dataset.act, r, b);
+});
+
+/** One step of the work clock, from a card or from the details window. */
+async function act(what, r, b) {
 
   /* Start: IT has picked the job up, so the clock begins here — not when
      the request was filed. */
-  if (b.dataset.act === 'start') {
+  if (what === 'start') {
     b.disabled = true; b.textContent = 'Starting…';
     try {
       const res = await KSL.start(r.id);
@@ -460,8 +474,8 @@ $('#list').addEventListener('click', async e => {
 
   /* Hold and Resume: the job stays open, but the clock does not run while
      nobody is on it. Waiting for a part is not work. */
-  if (b.dataset.act === 'pause' || b.dataset.act === 'resume') {
-    const holding = b.dataset.act === 'pause';
+  if (what === 'pause' || what === 'resume') {
+    const holding = what === 'pause';
     b.disabled = true; b.textContent = holding ? 'Holding…' : 'Resuming…';
     try {
       const res = await (holding ? KSL.pause(r.id) : KSL.resume(r.id));
@@ -476,7 +490,7 @@ $('#list').addEventListener('click', async e => {
     return;
   }
 
-  if (b.dataset.act !== 'finish') return;
+  if (what !== 'finish') return;
   const got = await askNote(r);
   if (got === null) return;                  // the dialog was dismissed
 
@@ -492,7 +506,7 @@ $('#list').addEventListener('click', async e => {
     b.disabled = false; b.innerHTML = 'Finish ' + TICK;
     toast('Could not finish: ' + KSL.why(err), 'err', 5000);
   }
-});
+}
 
 
 /* ── the gate ──────────────────────────────────────────────────────────

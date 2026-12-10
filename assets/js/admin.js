@@ -628,10 +628,85 @@ async function openDetail(id) {
   $('#modal-card').innerHTML = KSL.detailHTML(r, `
     <button data-act="d-edit" class="btn-primary !py-2 !px-4">Edit</button>
     <button data-act="d-delete" class="chip chip-danger">Delete</button>
-    <button data-act="d-print" class="chip chip-ghost">Print</button>`);
+    <button data-act="d-print" class="chip chip-ghost">Print</button>`, true);
   $('#modal').classList.add('is-open');
   $('#modal').dataset.id = r.id;
 }
+
+/* ── the work clock, from the details window ───────────────────────────
+   Admins can do everything the IT Desk does: Start, Hold, Resume and Finish
+   (with an optional note and picture), stamped the same way. */
+const HOLDS = h => (h || []).map(x => Array.isArray(x) ? x : [x.p, x.r, x.f]);
+let finPic = '';
+$('#modal').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act^="c-"]'); if (!b) return;
+  const r = rows.find(x => x.id === $('#modal').dataset.id); if (!r) return;
+  const what = b.dataset.act.slice(2);
+  if (what === 'finish') return askFinish(r);
+  b.disabled = true;
+  try {
+    const res = await (what === 'start' ? KSL.start(r.id) : what === 'pause' ? KSL.pause(r.id) : KSL.resume(r.id));
+    Object.assign(r, res, res.holds ? { holds: HOLDS(res.holds) } : {});
+    toast(`${r.ticket} ${what === 'start' ? 'started' : what === 'pause' ? 'on hold' : 'resumed'} ${stamp(new Date().toISOString())}`);
+    render(); renderStats(); openDetail(r.id);
+  } catch (err) {
+    b.disabled = false;
+    toast('Could not change that: ' + KSL.why(err), 'err', 5000);
+  }
+});
+
+function askFinish(r) {
+  finPic = '';
+  $('#modal-card').innerHTML = `
+    <div class="mb-4">
+      <p class="font-mono text-[11px] font-semibold text-neon">${esc(r.ticket)}</p>
+      <h3 class="mt-1 font-display text-xl font-bold">Finish this job</h3>
+      <p class="mt-1 text-[13px] text-subink">${esc(r.name)} · ${esc(r.department)}</p>
+    </div>
+    <form id="afin-form" class="space-y-3">
+      <label class="fl block">
+        <textarea id="afin-note" rows="4" maxlength="2000" placeholder=" " class="input peer"></textarea>
+        <span class="fl-label">What was it, and how was it fixed?</span>
+      </label>
+      <label class="chip chip-ghost inline-flex cursor-pointer items-center gap-1.5">Add picture
+        <input id="afin-photo" type="file" accept="image/*" class="hidden" /></label>
+      <img id="afin-preview" alt="picture of the fix" class="hidden max-h-32 rounded-lg border border-line" />
+      <p class="text-[11px] text-muted">Both optional. The time is stamped now and the job is marked Resolved.</p>
+      <div class="flex gap-2 pt-1">
+        <button type="submit" class="btn-primary flex-1 !py-2.5">Finish</button>
+        <button type="button" data-act="afin-back" class="btn-ghost !py-2.5">Cancel</button>
+      </div>
+    </form>`;
+  setTimeout(() => { const t = $('#afin-note'); if (t) t.focus(); }, 60);
+}
+$('#modal').addEventListener('change', async e => {
+  if (e.target.id !== 'afin-photo') return;
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    finPic = await KSL.shrinkPhoto(file);
+    $('#afin-preview').src = finPic; $('#afin-preview').classList.remove('hidden');
+  } catch (err) { toast(KSL.why(err), 'err'); }
+});
+$('#modal').addEventListener('click', e => {
+  if (e.target.closest('[data-act="afin-back"]')) openDetail($('#modal').dataset.id);
+});
+$('#modal').addEventListener('submit', async e => {
+  if (e.target.id !== 'afin-form') return;
+  e.preventDefault();
+  const r = rows.find(x => x.id === $('#modal').dataset.id); if (!r) return;
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Finishing…';
+  try {
+    const res = await KSL.finish(r.id, $('#afin-note').value, finPic);
+    Object.assign(r, res, { holds: HOLDS(res.holds) });
+    if (finPic) r.fixPhoto = finPic;
+    toast(`${r.ticket} finished ${stamp(res.finishedAt)}`);
+    render(); renderStats(); openDetail(r.id);
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Finish';
+    toast('Could not finish: ' + KSL.why(err), 'err', 5000);
+  }
+});
 $('#modal').addEventListener('click', e => {
   const b = e.target.closest('[data-act^="d-"]'); if (!b) return;
   const r = rows.find(x => x.id === $('#modal').dataset.id); if (!r) return;

@@ -441,7 +441,22 @@ function eventsOf(r) {
   if (r.finishedAt) ev.push(['Finished', r.finishedAt, 'var(--c-aqua)']);
   return ev;
 }
-function detailHTML(r, buttons = '') {
+/* Start / Hold / Resume / Finish, for the top of the details window on the
+   IT Desk and Admin: the same steps as the buttons on the card. */
+const D_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" class="inline-block h-[12px] w-[12px] align-[-1px]"><path d="M8 5.2v13.6L19 12z"/></svg>';
+const D_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" class="inline-block h-[12px] w-[12px] align-[-1px]"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>';
+const D_TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" class="inline-block h-[14px] w-[14px] align-[-2px]"><path d="M4 13.5 9.8 19.5 20 5"/></svg>';
+function clockButtons(r) {
+  const done = !!(r.finishedAt || r.status === 'Resolved');
+  if (done) return `<p class="text-[13px] font-semibold" style="color:var(--c-aqua)">${D_TICK} Finished${r.finishedAt ? ' ' + escH(stampOf(r.finishedAt)) : ''}</p>`;
+  const big = 'flex-1 justify-center !py-2.5 !text-[14px]';
+  const fin = `<button data-act="c-finish" class="btn-primary ${big}">Finish ${D_TICK}</button>`;
+  if (!r.startedAt) return `<button data-act="c-start" class="btn-primary ${big}">Start ${D_PLAY}</button>`;
+  if (r.pausedAt) return `<button data-act="c-resume" class="chip chip-ghost ${big}">Resume ${D_PLAY}</button>${fin}`;
+  return `<button data-act="c-pause" class="chip chip-ghost ${big}">Hold ${D_PAUSE}</button>${fin}`;
+}
+
+function detailHTML(r, buttons = '', withClock = false) {
   const e = escH, pc = D_PRI[r.priority] || 'var(--accent)';
   const label = t => `<p class="mb-1 text-[11px] uppercase tracking-wider text-muted">${t}</p>`;
   const facts = [
@@ -464,6 +479,7 @@ function detailHTML(r, buttons = '') {
       ${r.category ? `<span class="chip">${e(r.category)}</span>` : ''}
       <span class="chip" style="border-color:${pc};color:${pc}">${e(r.priority)}</span>
     </div>
+    ${withClock ? `<div class="detail-clock mb-4 flex gap-2">${clockButtons(r)}</div>` : ''}
     ${label('Request')}
     <p class="whitespace-pre-wrap rounded-xl border border-line bg-panel/60 p-3 text-[13px] leading-relaxed">${e(r.request)}</p>
     <dl class="detail-facts mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl border border-line bg-panel/60 p-3 text-[13px]">
