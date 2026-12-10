@@ -39,18 +39,19 @@ tailwind.config = {
 }
 </script>
 <!-- the theme, set before anything is drawn so a page never flashes the
-     wrong colours. Matrix is the main look; a page may fix its own theme
-     (Admin is always pink) with data-theme-lock on <html>. -->
+     wrong colours. Dark is the default; a mode someone picks is kept on the
+     phone, on every page, until they pick another. -->
 <script>
-  (function () { var el = document.documentElement, t = el.getAttribute('data-theme-lock');
+  (function () { var el = document.documentElement, t = '';
     try {
-      if (!localStorage.getItem('ksl-theme-v2')) {      /* once: matrix becomes the main look, pink is kept */
-        if (localStorage.getItem('ksl-theme') !== 'pink') localStorage.setItem('ksl-theme', 'matrix');
-        localStorage.setItem('ksl-theme-v2', '1');
+      if (!localStorage.getItem('ksl-theme-v3')) {      /* once: back to dark; a pink pick is kept */
+        if (localStorage.getItem('ksl-theme') !== 'pink') localStorage.setItem('ksl-theme', 'dark');
+        localStorage.setItem('ksl-theme-v3', '1');
       }
-      if (!t) t = localStorage.getItem('ksl-theme');
+      t = localStorage.getItem('ksl-theme') || '';
     } catch (e) {}
-    if (!t || t === 'yellow') t = 'matrix';
+    if (t === 'yellow') t = 'matrix';
+    if (['light', 'dark', 'pink', 'matrix'].indexOf(t) < 0) t = 'dark';
     if (t !== 'light') el.classList.add(t); })();
 </script>
 <!-- the stylesheets load fresh on every visit, like the scripts at the end:
