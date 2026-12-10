@@ -262,7 +262,10 @@ function loadRows(loud) {
   showTicket();
   if (loud) toast(adminMode ? `Admin view: all ${allRows.length} requests.` : ids.length ? `Following ${ids.length} of your requests.` : 'No requests from this phone yet.');
 }
-$('#btn-sync').addEventListener('click', () => loadRows(true));
+/* No refresh button: the list follows the database live. The ticket number
+   on the form is only a preview, so it is looked up again whenever the page
+   comes back into view. */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) showTicket(); });
 addEventListener('online', () => { $('#net-state').textContent = 'online'; showTicket(); });
 addEventListener('offline', () => { $('#net-state').textContent = 'offline'; });
 
