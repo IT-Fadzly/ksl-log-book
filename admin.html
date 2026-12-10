@@ -253,10 +253,11 @@ tailwind.config = {
         <select id="f-status" class="mini-select"><option value="">All status</option><option>Open</option><option>In Progress</option><option>On Hold</option><option>Resolved</option></select>
         <select id="f-dept" class="mini-select"><option value="">All departments</option></select>
         <select id="f-period" class="mini-select" aria-label="Period">
-          <option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option>
-          <option value="365">Last 12 months</option><option value="0">Everything</option>
+          <option value="0" selected>Everything</option><option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option><option value="365">Last 12 months</option>
         </select>
         <button id="btn-export" class="chip chip-ghost">Export CSV</button>
+        <button id="btn-export-zip" class="chip chip-ghost" title="A ZIP with the spreadsheet, every signature and photo, and a printable report">Export with pictures</button>
         <span id="state" class="ml-auto text-[12px] text-muted"></span>
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-2">

@@ -166,6 +166,143 @@ $('#btn-export').addEventListener('click', () => {
   toast(`Exported ${list.length} jobs.`);
 });
 
+/* ── export with pictures ──────────────────────────────────────────────
+   One ZIP file: requests.csv (with the picture file names), every signature
+   and photo as its own image file under pictures/, and report.html, which
+   shows each request with its pictures and prints cleanly to PDF. It takes
+   the jobs the filters show, like Export CSV. Unzip it before opening the
+   report, so the report can find its pictures. */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+/** A ZIP of [name, Uint8Array] pairs, stored as they are (pictures are already compressed). */
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], dir = [];
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let offset = 0;
+  for (const [name, data] of files) {
+    const nm = enc.encode(name), crc = crc32(data);
+    const head = new DataView(new ArrayBuffer(30));
+    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true);
+    head.setUint16(8, 0, true); head.setUint16(10, dosTime, true); head.setUint16(12, dosDate, true);
+    head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+    head.setUint16(26, nm.length, true); head.setUint16(28, 0, true);
+    parts.push(head, nm, data);
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true);
+    cd.setUint16(10, 0, true); cd.setUint16(12, dosTime, true); cd.setUint16(14, dosDate, true);
+    cd.setUint32(16, crc, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true);
+    cd.setUint16(28, nm.length, true); cd.setUint32(42, offset, true);
+    dir.push(cd, nm);
+    offset += 30 + nm.length + data.length;
+  }
+  const dirSize = dir.reduce((n, p) => n + (p.byteLength ?? p.length), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, dirSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...dir, end], { type: 'application/zip' });
+}
+function dataUrlBytes(url) {
+  const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url || '');
+  if (!m) return null;
+  const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return { bytes: out, ext: /png/.test(m[1] || '') ? 'png' : 'jpg' };
+}
+const safeName = s => String(s || 'job').replace(/[^A-Za-z0-9._-]+/g, '-');
+
+$('#btn-export-zip').addEventListener('click', async () => {
+  const list = visible();
+  if (!list.length) return toast('Nothing to export.', 'err');
+  const btn = $('#btn-export-zip'), label = btn.textContent;
+  btn.disabled = true;
+  try {
+    // 1. the pictures, ten jobs at a time
+    const pics = new Map();
+    for (let i = 0; i < list.length; i += 10) {
+      btn.textContent = `Collecting pictures ${Math.min(i + 10, list.length)}/${list.length}…`;
+      const part = list.slice(i, i + 10);
+      const got = await Promise.all(part.map(r =>
+        (r.hasSignature || r.hasPhoto || r.hasFixPhoto) ? KSL.getMedia(r.id, r).catch(() => ({})) : {}));
+      part.forEach((r, k) => pics.set(r.id, got[k]));
+    }
+    btn.textContent = 'Making the ZIP…';
+    // 2. one file per picture
+    const files = [], enc = new TextEncoder(), used = new Set(), names = new Map();
+    for (const r of list) {
+      let base = safeName(r.ticket || r.id);
+      if (used.has(base)) base += '-' + r.id.slice(-6);
+      used.add(base);
+      const m = pics.get(r.id) || {}, own = {};
+      for (const [key, tag] of [['signature', 'signature'], ['photo', 'photo'], ['fixPhoto', 'it-photo']]) {
+        const d = dataUrlBytes(m[key]);
+        if (d) { own[key] = `pictures/${base}-${tag}.${d.ext}`; files.push([own[key], d.bytes]); }
+      }
+      names.set(r.id, own);
+    }
+    // 3. the spreadsheet
+    const cols = ['ticket', 'date', 'time', 'name', 'department', 'category', 'priority', 'status',
+                  'request', 'resolution', 'startedAt', 'finishedAt', 'duration', 'created'];
+    const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const fmt = (c, v) => /At$/.test(c) && v ? stamp(v) : v;
+    const csv = [cols.concat(['timeline', 'signature file', 'photo file', 'IT photo file']).join(',')].concat(list.map(r => {
+      const n = names.get(r.id);
+      return cols.map(c => cell(fmt(c, r[c])))
+        .concat([cell(events(r).map(([k, t]) => `${k} ${stamp(t)}`).join(' > ')),
+                 cell(n.signature), cell(n.photo), cell(n.fixPhoto)]).join(',');
+    })).join('\r\n');
+    files.unshift(['requests.csv', enc.encode('﻿' + csv)]);
+    // 4. the printable report
+    const row = (k, v) => v ? `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>` : '';
+    const img = (src, cap) => src ? `<figure><img src="${esc(src)}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>` : '';
+    const report = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KSL IT Service Requests — ${esc(isoOf(new Date()))}</title>
+<style>
+ body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;margin:24px;max-width:900px}
+ h1{font-size:20px;margin:0 0 4px} .sub{color:#64748b;margin:0 0 20px}
+ article{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:0 0 16px;break-inside:avoid;page-break-inside:avoid}
+ h2{font-size:16px;margin:0 0 8px} h2 small{font-weight:400;color:#64748b}
+ table{border-collapse:collapse;width:100%} th{text-align:left;color:#64748b;font-weight:600;width:130px;vertical-align:top;padding:3px 8px 3px 0} td{padding:3px 0;white-space:pre-wrap}
+ .pics{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px} figure{margin:0} figure img{max-width:260px;max-height:220px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;display:block}
+ figcaption{font-size:12px;color:#64748b;margin-top:3px}
+ @media print{body{margin:0} article{border-color:#999}}
+</style></head><body>
+<h1>KSL IT Service Requests</h1>
+<p class="sub">${list.length} request(s) · exported ${esc(stamp(new Date().toISOString()))}</p>
+${list.map(r => { const n = names.get(r.id); return `<article>
+<h2>${esc(r.ticket)} <small>· ${esc(r.status)} · ${esc(r.priority)}</small></h2>
+<table>${row('Filed', `${r.date} ${r.time}`)}${row('Name', r.name)}${row('Department', r.department)}${row('Category', r.category)}
+${row('Request', r.request)}${row('What IT did', r.resolution)}${row('Timeline', events(r).map(([k, t]) => `${k} ${stamp(t)}`).join(' → '))}${row('Time spent', r.duration)}</table>
+<div class="pics">${img(n.signature, 'Signature')}${img(n.photo, 'Photo from staff')}${img(n.fixPhoto, 'Picture from IT')}</div>
+</article>`; }).join('\n')}
+</body></html>`;
+    files.splice(1, 0, ['report.html', enc.encode(report)]);
+    // 5. download
+    const blob = makeZip(files);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `ksl-requests-with-pictures-${isoOf(new Date())}.zip`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const n = files.length - 2;
+    toast(`Exported ${list.length} jobs with ${n} picture${n === 1 ? '' : 's'}.`);
+  } catch (err) {
+    toast('Could not export: ' + KSL.why(err), 'err', 6000);
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+});
+
 /* ── images on demand ──────────────────────────────────────────────────
    The listing arrives without pictures so a refresh stays small, and the
    pictures are fetched separately. They are kept in a cache keyed by entry id
