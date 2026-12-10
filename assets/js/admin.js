@@ -291,7 +291,9 @@ ${row('Request', r.request)}${row('What IT did', r.resolution)}${row('Timeline',
     // 5. download
     const blob = makeZip(files);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `ksl-requests-with-pictures-${isoOf(new Date())}.zip`;
+    a.href = URL.createObjectURL(blob); const f = $('#f-from').value, t = $('#f-to').value;
+    const span = f || t ? (f === t ? f : `${f || 'start'}-to-${t || 'now'}`) : `all-${isoOf(new Date())}`;
+    a.download = `ksl-requests-with-pictures-${span}.zip`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     const n = files.length - 2;
@@ -487,6 +489,17 @@ function render() {
 $('#btn-today').addEventListener('click', () => {
   const t = isoOf(new Date());
   $('#f-from').value = t; $('#f-to').value = t; page = 1; render();
+});
+// Week runs Monday to today; month from the 1st to today.
+$('#btn-week').addEventListener('click', () => {
+  const d = new Date(), back = (d.getDay() + 6) % 7;
+  $('#f-from').value = isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back));
+  $('#f-to').value = isoOf(d); page = 1; render();
+});
+$('#btn-month').addEventListener('click', () => {
+  const d = new Date();
+  $('#f-from').value = isoOf(new Date(d.getFullYear(), d.getMonth(), 1));
+  $('#f-to').value = isoOf(d); page = 1; render();
 });
 $('#btn-dates-clear').addEventListener('click', () => {
   $('#f-from').value = ''; $('#f-to').value = ''; page = 1; render();
