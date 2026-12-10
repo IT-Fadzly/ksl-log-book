@@ -494,10 +494,10 @@ function detailHTML(r, buttons = '', withClock = false) {
     ${r.resolution || r.fixPhoto ? `
     <div class="mt-3">${label('What IT did')}
       ${r.resolution ? `<p class="whitespace-pre-wrap rounded-xl border p-3 text-[13px] leading-relaxed" style="border-color:color-mix(in srgb, var(--c-aqua) 40%, transparent)">${e(r.resolution)}</p>` : ''}
-      ${r.fixPhoto ? `<img src="${r.fixPhoto}" alt="picture from IT" class="mt-2 w-full rounded-xl border border-line object-cover" />` : ''}
+      ${r.fixPhoto ? `<img src="${r.fixPhoto}" alt="picture from IT" class="detail-pic mt-2 rounded-xl border border-line" />` : ''}
     </div>` : ''}
-    ${r.photo ? `<div class="mt-3">${label('Photo')}<img src="${r.photo}" alt="attached photo" class="w-full rounded-xl border border-line object-cover" /></div>` : ''}
-    ${r.signature ? `<div class="mt-3">${label('Signature')}<img src="${r.signature}" alt="signature" class="w-full rounded-xl border border-line bg-white" /></div>` : ''}
+    ${r.photo ? `<div class="mt-3">${label('Photo')}<img src="${r.photo}" alt="attached photo" class="detail-pic rounded-xl border border-line" /></div>` : ''}
+    ${r.signature ? `<div class="mt-3">${label('Signature')}<img src="${r.signature}" alt="signature" class="detail-sig rounded-xl border border-line" /></div>` : ''}
     ${(r.hasSignature || r.hasPhoto || r.hasFixPhoto) && !r.signature && !r.photo && !r.fixPhoto
       ? '<p class="mt-3 text-[12px] text-muted">The pictures could not be loaded.</p>' : ''}
     ${buttons ? `<div class="mt-5 flex flex-wrap gap-2">${buttons}</div>` : ''}`;

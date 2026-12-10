@@ -468,3 +468,9 @@
 @media (max-width: 400px) { :root.matrix #tab-group button { font-size: 11px; padding: .5rem .3rem; letter-spacing: -.02em; } }
 :root.matrix #ticket-id { font-size: 13px; letter-spacing: -.02em; }
 :root.matrix .glass, :root.matrix .entry, :root.matrix .pager { background: rgb(0 8 2 / .8); }
+
+/* The pop-up window keeps a readable width on a PC (the .glass rule above
+   would otherwise stretch it across the screen); full width on a phone. */
+:root #modal-card { width: 100%; max-width: min(36rem, 100%); }
+:root #modal-card .detail-pic { width: 100%; max-height: 20rem; object-fit: contain; background: color-mix(in srgb, var(--ink, #000) 6%, transparent); }
+:root #modal-card .detail-sig { width: 100%; max-height: 9rem; object-fit: contain; background: #fff; }
