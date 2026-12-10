@@ -48,6 +48,7 @@ function applyLang() {
   $$('[data-i18n-ph]').forEach(el => { const t = d[el.dataset.i18nPh]; if (t) el.placeholder = t; });
   $('#lang-label').textContent = lang.toUpperCase();
   document.documentElement.lang = lang;
+  paintScope();
 }
 
 /* ── toast ─────────────────────────────────────────────────────────── */
@@ -202,12 +203,41 @@ function forget(id) {
 
 const watching = new Map(), byId = new Map();
 let paintQueued = false;
+
+/* ── an admin sees every request ───────────────────────────────────────
+   Signed in as an admin on this phone (on the Admin page; the sign-in is
+   shared by every page of the app), the list follows the whole database
+   instead of only the requests sent from this phone. */
+let adminMode = false, allRows = [], stopAll = null;
+function paintScope() {
+  const el = $('#log-scope'); if (!el) return;
+  const ms = lang === 'ms';
+  el.innerHTML = adminMode
+    ? `<b class="text-neon">${ms ? 'Paparan admin' : 'Admin view'}</b> · ${ms ? 'semua permohonan dalam pangkalan data' : 'every request in the database'}`
+    : (ms ? 'Menunjukkan permohonan yang dihantar dari telefon ini. Admin: log masuk di halaman ' : 'Showing requests sent from this phone. Admins: sign in on the ')
+      + '<a href="admin.html" class="text-neon underline">Admin</a>'
+      + (ms ? ' untuk melihat semua.' : ' page to see them all.');
+}
+if (KSL.auth) KSL.auth.onAuthStateChanged(async user => {
+  let admin = false;
+  if (user && user.email) {
+    try { admin = (await KSL.getStaff()).admins.includes(user.email.toLowerCase()); } catch (ignore) {}
+  }
+  if (admin === adminMode) return paintScope();
+  adminMode = admin;
+  if (stopAll) { stopAll(); stopAll = null; }
+  if (admin) stopAll = KSL.watchJobs(0, list => { allRows = list; repaint(); },
+    err => toast('Could not load every request: ' + KSL.why(err), 'err', 5000));
+  allRows = [];
+  paintScope(); repaint();
+});
+
 function repaint() {
   if (paintQueued) return;
   paintQueued = true;
   requestAnimationFrame(() => {
     paintQueued = false;
-    rows = [...byId.values()].sort((a, b) => b.createdMs - a.createdMs);
+    rows = adminMode ? allRows.slice() : [...byId.values()].sort((a, b) => b.createdMs - a.createdMs);
     $('#tab-count').textContent = rows.length;
     renderLog();
   });
@@ -230,7 +260,7 @@ function loadRows(loud) {
   });
   repaint();
   showTicket();
-  if (loud) toast(ids.length ? `Following ${ids.length} of your requests.` : 'No requests from this phone yet.');
+  if (loud) toast(adminMode ? `Admin view: all ${allRows.length} requests.` : ids.length ? `Following ${ids.length} of your requests.` : 'No requests from this phone yet.');
 }
 $('#btn-sync').addEventListener('click', () => loadRows(true));
 addEventListener('online', () => { $('#net-state').textContent = 'online'; showTicket(); });
@@ -598,37 +628,9 @@ async function openDetail(id) {
     await fetchMedia([id]);
     applyMedia([r]);
   }
-  $('#modal-card').innerHTML = `
-    <div class="mb-4 flex items-start justify-between gap-3">
-      <div>
-        <p class="font-mono text-[11px] font-semibold text-neon">${esc(r.ticket)}</p>
-        <h3 class="mt-1 font-display text-xl font-bold">${esc(r.name)}</h3>
-        <p class="text-[12px] text-muted">${esc(r.department)} · ${esc(r.date)} ${esc(r.time)}</p>
-      </div>
-      <button data-act="close" class="icon-btn">✕</button>
-    </div>
-    <div class="mb-4 flex flex-wrap gap-2">
-      <span class="pill ${ST_CLASS[r.status] || 'st-open'}"><span class="pill-dot"></span>${esc(r.status)}</span>
-      <span class="chip">${esc(r.category)}</span>
-      <span class="chip" style="border-color:${PRI_COLOR[r.priority]};color:${PRI_COLOR[r.priority]}">${esc(r.priority)}</span>
-    </div>
-    ${r.startedAt ? `
-    <ol class="mb-3 space-y-1 rounded-xl border border-line bg-panel/60 p-3 text-[13px]">
-      ${events(r).map(([k, t, c]) => `<li class="flex justify-between gap-3"><span style="color:${c}">${k}</span><span class="font-mono font-semibold">${esc(stamp(t))}</span></li>`).join('')}
-    </ol>` : ''}
-    <p class="whitespace-pre-wrap rounded-xl border border-line bg-panel/60 p-3 text-[13px] leading-relaxed">${esc(r.request)}</p>
-    ${r.resolution || r.fixPhoto ? `
-    <div class="mt-3">
-      <p class="mb-1 text-[11px] uppercase tracking-wider text-muted">What IT did</p>
-      ${r.resolution ? `<p class="whitespace-pre-wrap rounded-xl border p-3 text-[13px] leading-relaxed" style="border-color:color-mix(in srgb, var(--c-aqua) 40%, transparent)">${esc(r.resolution)}</p>` : ''}
-      ${r.fixPhoto ? `<img src="${r.fixPhoto}" alt="picture from IT" class="mt-2 w-full rounded-xl border border-line object-cover" />` : ''}
-    </div>` : ''}
-    ${r.photo ? `<img src="${r.photo}" alt="attached photo" class="mt-3 w-full rounded-xl border border-line object-cover" />` : ''}
-    ${r.signature ? `<div class="mt-3"><p class="mb-1 text-[11px] uppercase tracking-wider text-muted">Signature</p><img src="${r.signature}" alt="signature" class="w-full rounded-xl border border-line bg-white" /></div>` : ''}
-    <div class="mt-5 flex flex-wrap gap-2">
-      <button data-act="share" class="chip chip-ghost">Share</button>
-      <button data-act="print" class="chip chip-ghost">Print</button>
-    </div>`;
+  $('#modal-card').innerHTML = KSL.detailHTML(r, `
+    <button data-act="share" class="chip chip-ghost">Share</button>
+    <button data-act="print" class="chip chip-ghost">Print</button>`);
   modal.classList.add('is-open');
   modal.dataset.id = id;
 }

@@ -305,7 +305,7 @@ function render() {
   $('#list').innerHTML = shown.map((r, i) => {
     const done = isDone(r);
     return `
-    <article class="entry compact !cursor-default" data-id="${esc(r.id)}" style="--pri-c:${PRI_COLOR[r.priority] || 'var(--accent)'};animation-delay:${Math.min(i * 14, 160)}ms">
+    <article class="entry compact" data-id="${esc(r.id)}" title="Tap for all details" style="--pri-c:${PRI_COLOR[r.priority] || 'var(--accent)'};animation-delay:${Math.min(i * 14, 160)}ms">
       <div class="ent-top">
         <span class="font-mono text-[11px] font-semibold text-neon">${esc(r.ticket)}</span>
         <span class="text-[11px] font-semibold" style="color:${PRI_COLOR[r.priority]}">${esc(r.priority)}</span>
@@ -414,9 +414,28 @@ function askNote(r) {
   return new Promise(res => { askResolve = res; });
 }
 
+/* ── the whole request, with its pictures ──────────────────────────── */
+async function openDetail(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  if (KSL.needsMedia(r)) { await fetchMedia([r.id]); applyMedia([r]); }
+  $('#modal-card').innerHTML = KSL.detailHTML(r, '<button data-act="d-print" class="chip chip-ghost">Print</button>');
+  $('#modal').classList.add('is-open');
+}
+const closeDetail = () => { if (!askResolve) $('#modal').classList.remove('is-open'); };
+$('#modal').addEventListener('click', e => {
+  if (e.target === $('#modal') || e.target.closest('[data-act="close"]')) closeDetail();
+  if (e.target.closest('[data-act="d-print"]')) print();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
 /* ── finish a job ──────────────────────────────────────────────────── */
 $('#list').addEventListener('click', async e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
+  const b = e.target.closest('[data-act]');
+  if (!b) {                                    // anywhere else on the card: the details
+    const card = e.target.closest('.entry');
+    if (card) openDetail(card.dataset.id);
+    return;
+  }
   const r = rows.find(x => x.id === b.dataset.id); if (!r) return;
 
   if (b.dataset.act === 'zoom') { b.classList.toggle('max-h-28'); return; }

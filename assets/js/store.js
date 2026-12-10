@@ -415,14 +415,89 @@ const finish = (id, note, photo) => step(id, (r, now) => {
   return patch;
 }, photo ? t => t.set(db.collection('fixes').doc(id), { photo, createdAt: FV.serverTimestamp() }) : null);
 
+/* ── one request in full ───────────────────────────────────────────────
+   The details window every page opens when a request is tapped: who, what,
+   when each step happened, what IT did, and every picture. `buttons` is
+   extra HTML for the page's own actions (Edit, Delete, Share, Print). */
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const D_ST = { 'Open': 'st-open', 'In Progress': 'st-in-progress', 'On Hold': 'st-hold', 'Resolved': 'st-resolved' };
+const D_PRI = { Low: 'var(--c-aqua)', Medium: 'var(--c-blue)', High: 'var(--c-orange)', Critical: 'var(--c-red)' };
+const stampOf = iso => {
+  const d = new Date(iso);
+  return !iso || isNaN(d) ? '—' : d.toLocaleString('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+  });
+};
+function eventsOf(r) {
+  const ev = [];
+  if (r.created) ev.push(['Filed', r.created, 'var(--c-blue)']);
+  if (r.startedAt) ev.push(['Started', r.startedAt, 'var(--c-orange)']);
+  const log = Array.isArray(r.holds) ? r.holds : [];
+  log.forEach(h => {
+    if (h[0]) ev.push(['Paused', h[0], 'var(--c-yellow)']);
+    if (h[1] && !h[2]) ev.push(['Resumed', h[1], 'var(--c-orange)']);
+  });
+  if (r.pausedAt && !log.some(h => !h[1])) ev.push(['Paused', r.pausedAt, 'var(--c-yellow)']);
+  if (r.finishedAt) ev.push(['Finished', r.finishedAt, 'var(--c-aqua)']);
+  return ev;
+}
+function detailHTML(r, buttons = '') {
+  const e = escH, pc = D_PRI[r.priority] || 'var(--accent)';
+  const label = t => `<p class="mb-1 text-[11px] uppercase tracking-wider text-muted">${t}</p>`;
+  const facts = [
+    ['Name', r.name], ['Department', r.department], ['Category', r.category], ['Priority', r.priority],
+    ['Status', r.status], ['Date', `${r.date} ${r.time}`],
+    r.duration ? ['Time worked', r.duration] : null,
+    r.device ? ['Sent from', r.device] : null
+  ].filter(f => f && String(f[1] || '').trim());
+  return `
+    <div class="mb-4 flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="font-mono text-[11px] font-semibold text-neon">${e(r.ticket)}</p>
+        <h3 class="mt-1 font-display text-xl font-bold">${e(r.name)}</h3>
+        <p class="text-[12px] text-muted">${e(r.department)} · ${e(r.date)} ${e(r.time)}</p>
+      </div>
+      <button data-act="close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="mb-4 flex flex-wrap gap-2">
+      <span class="pill ${D_ST[r.status] || 'st-open'}"><span class="pill-dot"></span>${e(r.status)}</span>
+      ${r.category ? `<span class="chip">${e(r.category)}</span>` : ''}
+      <span class="chip" style="border-color:${pc};color:${pc}">${e(r.priority)}</span>
+    </div>
+    ${label('Request')}
+    <p class="whitespace-pre-wrap rounded-xl border border-line bg-panel/60 p-3 text-[13px] leading-relaxed">${e(r.request)}</p>
+    <dl class="detail-facts mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl border border-line bg-panel/60 p-3 text-[13px]">
+      ${facts.map(([k, v]) => `<dt class="text-muted">${k}</dt><dd class="min-w-0 break-words font-medium">${e(v)}</dd>`).join('')}
+    </dl>
+    <div class="mt-3">${label('Timeline')}
+      <ol class="space-y-1 rounded-xl border border-line bg-panel/60 p-3 text-[13px]">
+        ${eventsOf(r).map(([k, t, c]) => `<li class="flex justify-between gap-3"><span style="color:${c}">${k}</span><span class="font-mono font-semibold">${e(stampOf(t))}</span></li>`).join('')}
+        ${r.startedAt ? '' : '<li class="text-muted">Not started by IT yet</li>'}
+      </ol>
+    </div>
+    ${r.resolution || r.fixPhoto ? `
+    <div class="mt-3">${label('What IT did')}
+      ${r.resolution ? `<p class="whitespace-pre-wrap rounded-xl border p-3 text-[13px] leading-relaxed" style="border-color:color-mix(in srgb, var(--c-aqua) 40%, transparent)">${e(r.resolution)}</p>` : ''}
+      ${r.fixPhoto ? `<img src="${r.fixPhoto}" alt="picture from IT" class="mt-2 w-full rounded-xl border border-line object-cover" />` : ''}
+    </div>` : ''}
+    ${r.photo ? `<div class="mt-3">${label('Photo')}<img src="${r.photo}" alt="attached photo" class="w-full rounded-xl border border-line object-cover" /></div>` : ''}
+    ${r.signature ? `<div class="mt-3">${label('Signature')}<img src="${r.signature}" alt="signature" class="w-full rounded-xl border border-line bg-white" /></div>` : ''}
+    ${(r.hasSignature || r.hasPhoto || r.hasFixPhoto) && !r.signature && !r.photo && !r.fixPhoto
+      ? '<p class="mt-3 text-[12px] text-muted">The pictures could not be loaded.</p>' : ''}
+    ${buttons ? `<div class="mt-5 flex flex-wrap gap-2">${buttons}</div>` : ''}`;
+}
+
 /* ── admin ─────────────────────────────────────────────────────────── */
 const updateJob = (id, patch) => db.collection('jobs').doc(id).update(patch);
 
-function deleteJob(id) {
+/* Removes the job and only the pictures it has, so a delete never touches a
+   collection it does not need (and still works under rules published before
+   IT pictures existed). Given only an id, it clears both picture stores. */
+function deleteJob(id, r) {
   const b = db.batch();
   b.delete(db.collection('jobs').doc(id));
-  b.delete(db.collection('media').doc(id));
-  b.delete(db.collection('fixes').doc(id));
+  if (!r || r.hasSignature || r.hasPhoto) b.delete(db.collection('media').doc(id));
+  if (!r || r.hasFixPhoto) b.delete(db.collection('fixes').doc(id));
   return b.commit();
 }
 
@@ -548,7 +623,7 @@ window.KSL = {
   db, auth, isoOf, dayKey, humanDur,
   getTheme, setTheme, togglePink, toggleColour, toggleDark,
   DEPARTMENTS, deptGroup, tidyDept, allJobs, renameDepartments,
-  watchJobs, watchJob, getMedia, needsMedia, shrinkPhoto, peekTicket, createJob,
+  watchJobs, watchJob, getMedia, detailHTML, stamp: stampOf, needsMedia, shrinkPhoto, peekTicket, createJob,
   start, pause, resume, finish, updateJob, deleteJob,
   getSettings, saveSettings, getStaff, saveStaff,
   gate, signOut, callScript, why

@@ -466,7 +466,7 @@ function render() {
   hydrateVisible(shown);
   $('#empty').classList.toggle('hidden', list.length > 0);
   $('#list').innerHTML = shown.map((r, i) => `
-    <article class="entry compact !cursor-default" style="--pri-c:${PRI_COLOR[r.priority] || 'var(--accent)'};animation-delay:${Math.min(i * 14, 160)}ms">
+    <article class="entry compact" data-id="${esc(r.id)}" title="Tap for all details" style="--pri-c:${PRI_COLOR[r.priority] || 'var(--accent)'};animation-delay:${Math.min(i * 14, 160)}ms">
       <div class="ent-top">
         <span class="font-mono text-[11px] font-semibold text-neon">${esc(r.ticket)}</span>
         <span class="pill ${ST_CLASS[r.status] || 'st-open'}"><span class="pill-dot"></span>${esc(r.status)}</span>
@@ -595,22 +595,49 @@ const alerts = KSL.mountPush(toast);
 
 /* ── edit + delete ─────────────────────────────────────────────────── */
 $('#list').addEventListener('click', async e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
+  const b = e.target.closest('[data-act]');
+  if (!b) {                                    // anywhere else on the card: the details
+    const card = e.target.closest('.entry');
+    if (card) openDetail(card.dataset.id);
+    return;
+  }
   const row = rows.find(r => r.id === b.dataset.id); if (!row) return;
   if (b.dataset.act === 'edit') return openEdit(row);
+  if (b.dataset.act === 'delete') return removeJob(row, b);
+});
 
+async function removeJob(row, b) {
   if (!confirm(`Delete ${row.ticket} — ${row.name}?\n\nThis removes the job, its signature and photos for everyone. It cannot be undone.`)) return;
   b.disabled = true;
   try {
-    await KSL.deleteJob(row.id);
+    await KSL.deleteJob(row.id, row);
     rows = rows.filter(r => r.id !== row.id);
     $('#count').textContent = rows.length;
-    render();
+    closeModal(); render(); renderStats();
     toast(`Deleted ${row.ticket}`);
   } catch (err) {
     b.disabled = false;
-    toast('Delete failed: ' + KSL.why(err), 'err', 5000);
+    toast('Delete failed: ' + KSL.why(err), 'err', 6000);
   }
+}
+
+/* ── the whole request, with its pictures ──────────────────────────── */
+async function openDetail(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  if (KSL.needsMedia(r)) { await fetchMedia([r.id]); applyMedia([r]); }
+  $('#modal-card').innerHTML = KSL.detailHTML(r, `
+    <button data-act="d-edit" class="btn-primary !py-2 !px-4">Edit</button>
+    <button data-act="d-delete" class="chip chip-danger">Delete</button>
+    <button data-act="d-print" class="chip chip-ghost">Print</button>`);
+  $('#modal').classList.add('is-open');
+  $('#modal').dataset.id = r.id;
+}
+$('#modal').addEventListener('click', e => {
+  const b = e.target.closest('[data-act^="d-"]'); if (!b) return;
+  const r = rows.find(x => x.id === $('#modal').dataset.id); if (!r) return;
+  if (b.dataset.act === 'd-edit') openEdit(r);
+  if (b.dataset.act === 'd-delete') removeJob(r, b);
+  if (b.dataset.act === 'd-print') print();
 });
 
 /* A row may carry a department typed in by hand, so the current value is
